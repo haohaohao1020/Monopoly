@@ -1,0 +1,533 @@
+{
+  "game_started": true,
+  "turn_number": 1,
+  "current_player_idx": 0,
+  "num_players": 2,
+  "players": [
+    {
+      "player_id": 0,
+      "name": "玩家1",
+      "color": [
+        255,
+        100,
+        100
+      ],
+      "player_type": "human",
+      "cash": 10125,
+      "bank_deposit": 4959,
+      "loan_amount": 0,
+      "loan_turns_left": 0,
+      "position": 22,
+      "is_bankrupt": false,
+      "is_in_jail": false,
+      "jail_turns_left": 0,
+      "has_shield": false,
+      "is_current_turn": true,
+      "double_dice_count": 0,
+      "has_rolled": true,
+      "extra_turn": false,
+      "items": {
+        "get_out_of_jail": 1,
+        "remote_dice": 0,
+        "roadblock": 0,
+        "shield": 0,
+        "double_rent": 0
+      },
+      "properties": {},
+      "mortgaged_properties": {},
+      "total_rent_collected": 0,
+      "total_rent_paid": 0,
+      "total_properties_bought": 0,
+      "turns_played": 3
+    },
+    {
+      "player_id": 1,
+      "name": "玩家2",
+      "color": [
+        100,
+        255,
+        100
+      ],
+      "player_type": "ai_hard",
+      "cash": 16600,
+      "bank_deposit": 0,
+      "loan_amount": 0,
+      "loan_turns_left": 0,
+      "position": 10,
+      "is_bankrupt": false,
+      "is_in_jail": false,
+      "jail_turns_left": 0,
+      "has_shield": false,
+      "is_current_turn": false,
+      "double_dice_count": 0,
+      "has_rolled": true,
+      "extra_turn": false,
+      "items": {
+        "get_out_of_jail": 0,
+        "remote_dice": 0,
+        "roadblock": 0,
+        "shield": 0,
+        "double_rent": 0
+      },
+      "properties": {
+        "10": 0
+      },
+      "mortgaged_properties": {},
+      "total_rent_collected": 0,
+      "total_rent_paid": 0,
+      "total_properties_bought": 1,
+      "turns_played": 2
+    }
+  ],
+  "board_manager": {
+    "property_states": {
+      "0": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "1": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "2": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "3": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "4": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "5": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "6": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "7": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "8": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "9": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "10": {
+        "owner_id": 1,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "11": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "12": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "13": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "14": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "15": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "16": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "17": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "18": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "19": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "20": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "21": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "22": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "23": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "24": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "25": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "26": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "27": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "28": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "29": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "30": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "31": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "32": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "33": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "34": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "35": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "36": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "37": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "38": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      },
+      "39": {
+        "owner_id": null,
+        "building_level": 0,
+        "is_mortgaged": false
+      }
+    }
+  },
+  "dice_manager": {
+    "dice1_value": 3,
+    "dice2_value": 6,
+    "double_count": 0,
+    "last_roll_was_double": false
+  },
+  "card_manager": {
+    "chance_deck": [
+      {
+        "id": 4,
+        "name": "工作加薪",
+        "description": "老板给你涨工资了！",
+        "effect": "add_money",
+        "value": 1500
+      },
+      {
+        "id": 11,
+        "name": "前进3格",
+        "description": "幸运女神眷顾你，前进3格！",
+        "effect": "move_forward",
+        "value": 3
+      },
+      {
+        "id": 6,
+        "name": "银行利息",
+        "description": "银行给你结算存款利息！",
+        "effect": "add_money",
+        "value": 1000
+      },
+      {
+        "id": 13,
+        "name": "银行错误",
+        "description": "银行多给你打了钱，不用还了！",
+        "effect": "add_money",
+        "value": 2000
+      },
+      {
+        "id": 10,
+        "name": "瞬移到上海",
+        "description": "头等舱机票已为你准备好！",
+        "effect": "teleport",
+        "value": 37
+      },
+      {
+        "id": 8,
+        "name": "拆迁补偿",
+        "description": "你的老房子拆迁获得补偿！",
+        "effect": "add_money",
+        "value": 3500
+      },
+      {
+        "id": 16,
+        "name": "退税",
+        "description": "税务局退税给你！",
+        "effect": "add_money",
+        "value": 1500
+      },
+      {
+        "id": 3,
+        "name": "彩票中奖",
+        "description": "你买的彩票中了二等奖！",
+        "effect": "add_money",
+        "value": 2000
+      },
+      {
+        "id": 7,
+        "name": "政府补贴",
+        "description": "你获得了政府创业补贴！",
+        "effect": "add_money",
+        "value": 2500
+      },
+      {
+        "id": 9,
+        "name": "瞬移到北京",
+        "description": "有专车接你去北京！",
+        "effect": "teleport",
+        "value": 39
+      },
+      {
+        "id": 5,
+        "name": "遗产继承",
+        "description": "远方亲戚给你留下了一笔遗产！",
+        "effect": "add_money",
+        "value": 4000
+      },
+      {
+        "id": 12,
+        "name": "前进5格",
+        "description": "有人开车送你一程！",
+        "effect": "move_forward",
+        "value": 5
+      },
+      {
+        "id": 1,
+        "name": "股市大涨",
+        "description": "你的股票投资获得丰厚回报！",
+        "effect": "add_money",
+        "value": 5000
+      },
+      {
+        "id": 14,
+        "name": "生日红包",
+        "description": "今天你生日，所有玩家给你发红包！",
+        "effect": "collect_from_all",
+        "value": 500
+      }
+    ],
+    "chance_discard": [
+      {
+        "id": 15,
+        "name": "免费出狱",
+        "description": "获得一张免罪卡，可出狱使用！",
+        "effect": "get_out_of_jail_free",
+        "value": 1
+      },
+      {
+        "id": 2,
+        "name": "创业成功",
+        "description": "你的初创公司获得天使投资！",
+        "effect": "add_money",
+        "value": 3000
+      }
+    ],
+    "fate_deck": [
+      {
+        "id": 5,
+        "name": "投资失败",
+        "description": "你的投资项目失败了！",
+        "effect": "lose_money",
+        "value": 4000
+      },
+      {
+        "id": 3,
+        "name": "交通事故",
+        "description": "你开车撞了人，需要赔偿！",
+        "effect": "lose_money",
+        "value": 2500
+      },
+      {
+        "id": 13,
+        "name": "请客吃饭",
+        "description": "你需要请所有玩家吃饭！",
+        "effect": "pay_to_all",
+        "value": 500
+      },
+      {
+        "id": 15,
+        "name": "罚款",
+        "description": "你违反了交通规则，被罚款！",
+        "effect": "lose_money",
+        "value": 1000
+      },
+      {
+        "id": 16,
+        "name": "信用卡还款",
+        "description": "你的信用卡账单到期了！",
+        "effect": "lose_money",
+        "value": 1500
+      },
+      {
+        "id": 6,
+        "name": "装修费用",
+        "description": "你的房子需要翻修！",
+        "effect": "lose_money",
+        "value": 1500
+      },
+      {
+        "id": 1,
+        "name": "股市暴跌",
+        "description": "你的股票投资血本无归！",
+        "effect": "lose_money",
+        "value": 3000
+      },
+      {
+        "id": 10,
+        "name": "后退2格",
+        "description": "你走错路了，需要后退！",
+        "effect": "move_back",
+        "value": 2
+      },
+      {
+        "id": 7,
+        "name": "盗窃损失",
+        "description": "你家被盗，丢失了贵重物品！",
+        "effect": "lose_money",
+        "value": 2000
+      },
+      {
+        "id": 14,
+        "name": "维修费用",
+        "description": "你的所有房产需要维修！",
+        "effect": "property_repair",
+        "value": 200
+      },
+      {
+        "id": 9,
+        "name": "被警察抓捕",
+        "description": "你被怀疑参与非法活动，被捕入狱！",
+        "effect": "go_to_jail",
+        "value": 9
+      },
+      {
+        "id": 4,
+        "name": "税务稽查",
+        "description": "税务局查出你漏税，需要补交！",
+        "effect": "lose_money",
+        "value": 3500
+      },
+      {
+        "id": 8,
+        "name": "自然灾害",
+        "description": "台风袭击了你的房产！",
+        "effect": "lose_money",
+        "value": 3000
+      },
+      {
+        "id": 12,
+        "name": "支付学费",
+        "description": "你的孩子需要支付学费！",
+        "effect": "lose_money",
+        "value": 2500
+      },
+      {
+        "id": 11,
+        "name": "后退3格",
+        "description": "时间倒流，你回到了过去！",
+        "effect": "move_back",
+        "value": 3
+      },
+      {
+        "id": 2,
+        "name": "医疗费用",
+        "description": "你需要支付高额医疗费用！",
+        "effect": "lose_money",
+        "value": 2000
+      }
+    ],
+    "fate_discard": []
+  },
+  "bank_system": {
+    "total_reserve": 1000000,
+    "loans": {},
+    "total_taxes_collected": 0
+  },
+  "item_manager": {
+    "active_effects": {}
+  }
+}

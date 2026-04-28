@@ -141,32 +141,102 @@ class UIManager:
     
     def _initialize_fonts(self) -> None:
         """初始化字体"""
-        # 尝试加载系统中文字体，如果失败使用默认字体
-        try:
-            # Windows系统常用中文字体
-            font_names = ["msyh", "simhei", "simsun", "microsoftyahei"]
-            font_loaded = False
-            
-            for font_name in font_names:
+        import sys
+        
+        # 中文测试文本 - 用于验证字体是否支持中文
+        test_text = "中国北京上海"
+        
+        # 按优先级排序的字体列表
+        if sys.platform == "win32":
+            # Windows系统中文字体
+            font_candidates = [
+                ("microsoftyahei", "微软雅黑"),
+                ("msyh", "微软雅黑"),
+                ("simhei", "黑体"),
+                ("simsun", "宋体"),
+                ("simkai", "楷体"),
+                ("simfang", "仿宋"),
+                ("stkaiti", "华文楷体"),
+                ("stsong", "华文宋体"),
+            ]
+        elif sys.platform == "darwin":
+            # macOS系统中文字体
+            font_candidates = [
+                ("pingfangsc", "苹方"),
+                ("hiraginosansgb", "冬青黑体"),
+                ("stheitisc-medium", "华文黑体"),
+                ("songtisc", "宋体"),
+            ]
+        else:
+            # Linux系统中文字体
+            font_candidates = [
+                ("wenquanyizenhei", "文泉驿正黑"),
+                ("wenquanyimicrohei", "文泉驿微米黑"),
+                ("notosanscjksc", "Noto Sans CJK SC"),
+                ("ukai", "UKai"),
+            ]
+        
+        # 尝试使用match_font查找字体
+        font_loaded = False
+        selected_font_name = None
+        
+        for font_name, display_name in font_candidates:
+            try:
+                # 使用match_font查找字体文件路径
+                font_path = pygame.font.match_font(font_name)
+                
+                if font_path:
+                    # 测试字体是否支持中文渲染
+                    test_font = pygame.font.Font(font_path, FONT_SMALL)
+                    test_surface = test_font.render(test_text, True, BLACK)
+                    
+                    # 如果渲染结果有效，使用这个字体
+                    if test_surface.get_width() > 0:
+                        selected_font_name = font_name
+                        self.fonts["small"] = pygame.font.Font(font_path, FONT_SMALL)
+                        self.fonts["medium"] = pygame.font.Font(font_path, FONT_MEDIUM)
+                        self.fonts["large"] = pygame.font.Font(font_path, FONT_LARGE)
+                        self.fonts["title"] = pygame.font.Font(font_path, FONT_TITLE)
+                        font_loaded = True
+                        print(f"字体加载成功: {display_name} ({font_name})")
+                        break
+                        
+            except Exception as e:
+                print(f"尝试加载字体 {font_name} 失败: {e}")
+                continue
+        
+        # 如果match_font方法失败，尝试SysFont作为备选
+        if not font_loaded:
+            print("尝试使用SysFont加载...")
+            for font_name, display_name in font_candidates:
                 try:
-                    self.fonts["small"] = pygame.font.SysFont(font_name, FONT_SMALL)
-                    self.fonts["medium"] = pygame.font.SysFont(font_name, FONT_MEDIUM)
-                    self.fonts["large"] = pygame.font.SysFont(font_name, FONT_LARGE)
-                    self.fonts["title"] = pygame.font.SysFont(font_name, FONT_TITLE)
-                    font_loaded = True
-                    break
+                    test_font = pygame.font.SysFont(font_name, FONT_SMALL)
+                    test_surface = test_font.render(test_text, True, BLACK)
+                    
+                    if test_surface.get_width() > len(test_text) * 5:  # 简单验证
+                        selected_font_name = font_name
+                        self.fonts["small"] = pygame.font.SysFont(font_name, FONT_SMALL)
+                        self.fonts["medium"] = pygame.font.SysFont(font_name, FONT_MEDIUM)
+                        self.fonts["large"] = pygame.font.SysFont(font_name, FONT_LARGE)
+                        self.fonts["title"] = pygame.font.SysFont(font_name, FONT_TITLE)
+                        font_loaded = True
+                        print(f"SysFont加载成功: {display_name} ({font_name})")
+                        break
                 except:
                     continue
+        
+        # 最后的回退方案
+        if not font_loaded:
+            print("警告: 未找到合适的中文字体，中文可能显示为乱码或方框")
+            print("尝试使用系统默认字体...")
             
-            if not font_loaded:
-                raise Exception("No Chinese font found")
-                
-        except:
-            # 回退到默认字体
+            # 使用默认字体
             self.fonts["small"] = pygame.font.Font(None, FONT_SMALL)
             self.fonts["medium"] = pygame.font.Font(None, FONT_MEDIUM)
             self.fonts["large"] = pygame.font.Font(None, FONT_LARGE)
             self.fonts["title"] = pygame.font.Font(None, FONT_TITLE)
+        else:
+            print(f"中文本体验证通过，字体已成功加载！")
     
     def _calculate_ui_positions(self) -> None:
         """计算UI元素位置"""
