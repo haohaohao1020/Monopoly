@@ -1,0 +1,1061 @@
+import pygame
+import json
+import os
+from typing import List, Dict, Any, Optional, Tuple, Callable
+from enum import Enum
+
+from config.constants import *
+from config.board_data import BOARD_DATA, get_district_properties
+from models.player import Player, PlayerType
+from managers import (
+    BoardManager, DiceManager, CardManager, 
+    BankSystem, ItemManager, AIController,
+    CardType, AIActionType
+)
+from ui import UIManager, UIState
+from utils.helpers import Helpers
+
+
+class GamePhase(Enum):
+    """游戏阶段枚举"""
+    WAITING = "waiting"              # 等待中
+    ROLL_DICE = "roll_dice"          # 掷骰子阶段
+    MOVING = "moving"                # 移动中
+    LANDING = "landing"              # 到达格子
+    BUYING = "buying"                # 购买决策
+    EVENT = "event"                  # 处理事件
+    CARD_DISPLAY = "card_display"    # 显示卡牌
+    BANKRUPTCY = "bankruptcy"        # 破产处理
+    VICTORY = "victory"              # 胜利
+
+
+class GameCore:
+    """
+    游戏核心类：协调所有模块，管理游戏流程和规则
+    """
+    
+    def __init__(self, screen_width: int, screen_height: int):
+        """
+        初始化游戏核心
+        :param screen_width: 屏幕宽度
+        :param screen_height: 屏幕高度
+        """
+        self.screen_width = screen_width
+        self.screen_height = screen_height
+        
+        # 游戏状态
+        self.current_phase = GamePhase.WAITING
+        self.game_started = False
+        self.game_paused = False
+        self.turn_number = 0
+        
+        # 玩家配置
+        self.num_players = 2
+        self.player_configs: List[Dict[str, Any]] = []
+        
+        # 玩家列表
+        self.players: List[Player] = []
+        self.current_player_idx = 0
+        
+        # 管理器
+        self.board_manager = BoardManager()
+        self.dice_manager = DiceManager()
+        self.card_manager = CardManager()
+        self.bank_system = BankSystem()
+        self.item_manager = ItemManager()
+        self.ai_controller: Optional[AIController] = None
+        
+        # UI管理器
+        self.ui_manager = UIManager(screen_width, screen_height)
+        self._setup_ui_buttons()
+        
+        # 当前事件数据
+        self.current_event_data: Dict[str, Any] = {}
+        
+        # 消息队列
+        self.message_queue: List[Dict[str, Any]] = []
+        
+        # 移动动画数据
+        self.move_animation_data: Dict[str, Any] = {}
+        
+        # 存档目录
+        self.save_dir = os.path.join(os.path.dirname(__file__), "..", SAVE_DIR)
+        os.makedirs(self.save_dir, exist_ok=True)
+    
+    def _setup_ui_buttons(self) -> None:
+        """设置UI按钮回调"""
+        # 创建按钮
+        self.ui_manager.create_main_menu_buttons()
+        self.ui_manager.create_gameplay_buttons()
+        self.ui_manager.create_pause_buttons()
+        
+        # 设置主菜单按钮回调
+        for button in self.ui_manager.buttons["main_menu"]:
+            if button.text == "开始游戏":
+                button.callback = self._start_new_game
+            elif button.text == "读取存档":
+                button.callback = self._load_game
+            elif button.text == "退出游戏":
+                button.callback = self._quit_game
+        
+        # 设置游戏界面按钮回调
+        for button in self.ui_manager.buttons["gameplay"]:
+            if button.text == "掷骰子":
+                button.callback = self._roll_dice_action
+            elif button.text == "结束回合":
+                button.callback = self._end_turn_action
+            elif button.text == "存款":
+                button.callback = self._deposit_action
+            elif button.text == "取款":
+                button.callback = self._withdraw_action
+            elif button.text == "道具背包":
+                button.callback = self._show_items_action
+            elif button.text == "保存":
+                button.callback = self._save_game_action
+            elif button.text == "暂停":
+                button.callback = self._pause_action
+        
+        # 设置暂停界面按钮回调
+        for button in self.ui_manager.buttons["pause"]:
+            if button.text == "继续游戏":
+                button.callback = self._resume_action
+            elif button.text == "保存游戏":
+                button.callback = self._save_game_action
+            elif button.text == "返回主菜单":
+                button.callback = self._return_to_menu_action
+    
+    # ==================== 游戏初始化 ====================
+    
+    def setup_players(self, num_players: int, player_types: List[PlayerType]) -> None:
+        """
+        设置玩家
+        :param num_players: 玩家数量（2-4）
+        :param player_types: 玩家类型列表
+        """
+        self.num_players = min(4, max(2, num_players))
+        self.players = []
+        
+        for i in range(self.num_players):
+            player = Player(
+                player_id=i,
+                name=PLAYER_NAMES[i],
+                color=PLAYER_COLORS[i],
+                player_type=player_types[i] if i < len(player_types) else PlayerType.HUMAN
+            )
+            self.players.append(player)
+        
+        # 初始化AI控制器
+        self.ai_controller = AIController(
+            self.board_manager,
+            self.bank_system,
+            self.item_manager
+        )
+    
+    def start_game(self, num_players: int = 2, 
+                   player_types: Optional[List[PlayerType]] = None) -> None:
+        """
+        开始新游戏
+        :param num_players: 玩家数量
+        :param player_types: 玩家类型列表
+        """
+        if player_types is None:
+            player_types = [PlayerType.HUMAN] * num_players
+        
+        # 设置玩家
+        self.setup_players(num_players, player_types)
+        
+        # 重置回合
+        self.turn_number = 1
+        self.current_player_idx = 0
+        
+        # 重置游戏状态
+        self.current_phase = GamePhase.ROLL_DICE
+        self.game_started = True
+        self.game_paused = False
+        
+        # 重置管理器
+        self.board_manager = BoardManager()
+        self.dice_manager = DiceManager()
+        self.card_manager = CardManager()
+        self.bank_system = BankSystem()
+        self.item_manager = ItemManager()
+        self.ai_controller = AIController(
+            self.board_manager,
+            self.bank_system,
+            self.item_manager
+        )
+        
+        # 设置UI状态
+        self.ui_manager.current_state = UIState.GAMEPLAY
+        
+        # 开始第一个玩家的回合
+        self._start_turn()
+        
+        self._add_message("游戏开始！", GOLD)
+    
+    # ==================== 回合管理 ====================
+    
+    def _start_turn(self) -> None:
+        """开始当前玩家的回合"""
+        if self.current_player_idx >= len(self.players):
+            self.current_player_idx = 0
+            self.turn_number += 1
+        
+        current_player = self.players[self.current_player_idx]
+        
+        # 跳过破产玩家
+        while current_player.is_bankrupt:
+            self.current_player_idx = (self.current_player_idx + 1) % len(self.players)
+            if self.current_player_idx == 0:
+                self.turn_number += 1
+            current_player = self.players[self.current_player_idx]
+        
+        current_player.start_turn()
+        
+        # 结算存款利息
+        has_interest, interest_msg = self.bank_system.pay_deposit_interest(current_player)
+        if has_interest:
+            self._add_message(f"{current_player.name}: {interest_msg}", GREEN)
+        
+        # 更新贷款状态
+        has_loan_update, loan_msg = self.bank_system.update_loan_turn(current_player)
+        if has_loan_update:
+            self._add_message(f"{current_player.name}: {loan_msg}", RED)
+        
+        # 检查是否在监狱中
+        if current_player.is_in_jail:
+            self._add_message(f"{current_player.name} 在监狱中，剩余 {current_player.jail_turns_left} 回合", ORANGE)
+            
+            # AI自动决定
+            if current_player.is_ai():
+                self._handle_ai_jail_decision(current_player)
+        
+        self.current_phase = GamePhase.ROLL_DICE
+        
+        # 更新按钮状态
+        self._update_button_states()
+    
+    def _end_turn(self) -> None:
+        """结束当前回合"""
+        current_player = self.players[self.current_player_idx]
+        current_player.end_turn()
+        
+        # 切换到下一个玩家
+        self.current_player_idx = (self.current_player_idx + 1) % len(self.players)
+        
+        # 检查胜利条件
+        if self._check_victory():
+            return
+        
+        # 开始新回合
+        self._start_turn()
+    
+    # ==================== 骰子和移动 ====================
+    
+    def _roll_dice_action(self) -> None:
+        """掷骰子动作"""
+        current_player = self.players[self.current_player_idx]
+        
+        if current_player.has_rolled:
+            self._add_message("你已经掷过骰子了", RED)
+            return
+        
+        if current_player.is_in_jail:
+            # 在监狱中尝试摇出双倍出狱
+            dice1, dice2, is_double = self.dice_manager.roll()
+            
+            if is_double:
+                # 摇出双倍，出狱
+                current_player.try_leave_jail(rolled_double=True)
+                self._add_message(f"{current_player.name} 摇出双倍，出狱了！", GREEN)
+                
+                # 移动
+                total = dice1 + dice2
+                self._move_player(current_player, total)
+            else:
+                # 没摇出双倍，在监狱中等待
+                current_player.try_leave_jail()
+                self._add_message(f"{current_player.name} 没摇出双倍，继续在监狱中", ORANGE)
+                
+                if not current_player.is_in_jail:
+                    # 回合数到了出狱
+                    self._add_message(f"{current_player.name} 服刑期满出狱", GREEN)
+                
+                current_player.has_rolled = True
+                self.current_phase = GamePhase.WAITING
+        else:
+            # 检查遥控骰子
+            remote_target = self.item_manager.check_remote_dice(current_player)
+            if remote_target is not None:
+                # 使用遥控骰子
+                dice1 = min(6, remote_target - 1) if remote_target > 1 else 1
+                dice2 = remote_target - dice1
+                is_double = (dice1 == dice2)
+                self.dice_manager.dice1_value = dice1
+                self.dice_manager.dice2_value = dice2
+                self._add_message(f"{current_player.name} 使用遥控骰子: {dice1} + {dice2} = {remote_target}", CYAN)
+            else:
+                # 正常掷骰子
+                dice1, dice2, is_double = self.dice_manager.roll()
+                self._add_message(f"{current_player.name} 掷出: {dice1} + {dice2} = {dice1 + dice2}", 
+                                 GOLD if is_double else WHITE)
+            
+            total = self.dice_manager.get_total()
+            is_double = self.dice_manager.is_double()
+            
+            # 处理双倍骰子
+            if is_double:
+                current_player.double_dice_count += 1
+                self._add_message(f"双倍！获得额外回合", YELLOW)
+                
+                # 连续三次双倍入狱
+                if current_player.double_dice_count >= 3:
+                    current_player.go_to_jail()
+                    self._add_message(f"连续三次双倍！{current_player.name} 被送入监狱", RED)
+                    current_player.has_rolled = True
+                    self.current_phase = GamePhase.WAITING
+                    return
+            else:
+                current_player.double_dice_count = 0
+            
+            current_player.has_rolled = True
+            
+            # 移动玩家
+            self._move_player(current_player, total)
+    
+    def _move_player(self, player: Player, steps: int) -> None:
+        """
+        移动玩家
+        :param player: 玩家
+        :param steps: 移动步数
+        """
+        old_position = player.position
+        passed_start, new_position = player.move_forward(steps)
+        
+        # 路过起点奖励
+        if passed_start:
+            player.add_cash(PASS_START_REWARD)
+            self._add_message(f"{player.name} 路过起点，获得 ¥{PASS_START_REWARD}", GREEN)
+        
+        # 检查是否停在起点
+        if new_position == 0:
+            player.add_cash(STAY_START_REWARD)
+            self._add_message(f"{player.name} 停在起点，额外获得 ¥{STAY_START_REWARD}", GOLD)
+        
+        # 处理到达的格子
+        self._handle_landing(player, new_position)
+    
+    # ==================== 格子事件处理 ====================
+    
+    def _handle_landing(self, player: Player, position: int) -> None:
+        """
+        处理玩家到达格子
+        :param player: 玩家
+        :param position: 位置
+        """
+        self.current_phase = GamePhase.LANDING
+        
+        property_data = self.board_manager.get_property_data(position)
+        prop_type = property_data.get("type")
+        
+        self.current_event_data = {
+            "player": player,
+            "position": position,
+            "property_data": property_data,
+        }
+        
+        if prop_type == PropertyType.PROPERTY:
+            # 普通地产
+            owner_id = self.board_manager.get_owner_id(position)
+            
+            if owner_id is None:
+                # 空地，可以购买
+                self._handle_buy_property(player, position)
+            elif owner_id == player.player_id:
+                # 自己的地，无事发生
+                self._add_message(f"{player.name} 回到自己的地产", CYAN)
+                self.current_phase = GamePhase.WAITING
+            else:
+                # 别人的地，付过路费
+                self._handle_pay_rent(player, position, owner_id)
+        
+        elif prop_type == PropertyType.CHANCE:
+            # 机会卡
+            self._handle_chance_card(player)
+        
+        elif prop_type == PropertyType.FATE:
+            # 命运卡
+            self._handle_fate_card(player)
+        
+        elif prop_type == PropertyType.TAX:
+            # 税务格
+            self._handle_tax(player, property_data)
+        
+        elif prop_type == PropertyType.GO_TO_JAIL:
+            # 去监狱
+            player.go_to_jail()
+            self._add_message(f"{player.name} 被送入监狱！", RED)
+            self.current_phase = GamePhase.WAITING
+        
+        elif prop_type == PropertyType.WELFARE:
+            # 福利广场
+            welfare_amount = random.randint(500, 2000)
+            player.add_cash(welfare_amount)
+            self._add_message(f"{player.name} 从福利广场领取 ¥{welfare_amount}", GREEN)
+            self.current_phase = GamePhase.WAITING
+        
+        elif prop_type == PropertyType.RANDOM_EVENT:
+            # 随机事件
+            self._handle_random_event(player)
+        
+        elif prop_type == PropertyType.JAIL:
+            # 路过监狱
+            self._add_message(f"{player.name} 路过监狱，安全", CYAN)
+            self.current_phase = GamePhase.WAITING
+        
+        elif prop_type == PropertyType.FREE_PARKING:
+            # 免费休息
+            self._add_message(f"{player.name} 在免费休息区休息", CYAN)
+            self.current_phase = GamePhase.WAITING
+        
+        elif prop_type == PropertyType.START:
+            # 起点（已处理过奖励）
+            self.current_phase = GamePhase.WAITING
+    
+    def _handle_buy_property(self, player: Player, position: int) -> None:
+        """
+        处理购买地产
+        :param player: 玩家
+        :param position: 位置
+        """
+        property_data = self.board_manager.get_property_data(position)
+        price = property_data.get("price", 0)
+        name = property_data.get("name", "")
+        
+        if player.is_ai():
+            # AI决策
+            if self.ai_controller.decide_buy_property(player, position):
+                if player.buy_property(position):
+                    self.board_manager.set_owner(position, player.player_id)
+                    self._add_message(f"{player.name} 购买了 {name}，花费 ¥{price}", GREEN)
+                else:
+                    self._add_message(f"{player.name} 资金不足，无法购买 {name}", RED)
+            else:
+                self._add_message(f"{player.name} 决定不购买 {name}", ORANGE)
+            self.current_phase = GamePhase.WAITING
+        else:
+            # 人类玩家，显示购买选项
+            self.current_phase = GamePhase.BUYING
+            self._add_message(f"{name} 售价 ¥{price}，是否购买？", YELLOW)
+    
+    def confirm_buy_property(self, buy: bool) -> None:
+        """
+        确认是否购买地产
+        :param buy: 是否购买
+        """
+        if self.current_phase != GamePhase.BUYING:
+            return
+        
+        player = self.current_event_data.get("player")
+        position = self.current_event_data.get("position")
+        property_data = self.current_event_data.get("property_data", {})
+        
+        if not player or position is None:
+            return
+        
+        name = property_data.get("name", "")
+        price = property_data.get("price", 0)
+        
+        if buy:
+            if player.buy_property(position):
+                self.board_manager.set_owner(position, player.player_id)
+                self._add_message(f"{player.name} 购买了 {name}，花费 ¥{price}", GREEN)
+            else:
+                self._add_message(f"资金不足，无法购买 {name}", RED)
+        else:
+            self._add_message(f"{player.name} 放弃购买 {name}", ORANGE)
+        
+        self.current_phase = GamePhase.WAITING
+    
+    def _handle_pay_rent(self, player: Player, position: int, owner_id: int) -> None:
+        """
+        处理支付过路费
+        :param player: 玩家（到访者）
+        :param position: 位置
+        :param owner_id: 所有者ID
+        """
+        # 找到所有者
+        owner = None
+        for p in self.players:
+            if p.player_id == owner_id:
+                owner = p
+                break
+        
+        if not owner:
+            self.current_phase = GamePhase.WAITING
+            return
+        
+        # 计算过路费
+        rent = self.board_manager.calculate_rent(position, player.player_id, self.players)
+        
+        # 检查双倍收费卡
+        if self.item_manager.check_double_rent(owner):
+            rent *= 2
+            self._add_message(f"双倍收费卡生效！过路费翻倍", YELLOW)
+        
+        # 检查护盾
+        if player.has_shield:
+            player.has_shield = False
+            self._add_message(f"{player.name} 的护盾抵挡了过路费 ¥{rent}", CYAN)
+            self.current_phase = GamePhase.WAITING
+            return
+        
+        # 支付过路费
+        if player.subtract_cash(rent):
+            owner.add_cash(rent)
+            player.total_rent_paid += rent
+            owner.total_rent_collected += rent
+            self._add_message(f"{player.name} 向 {owner.name} 支付过路费 ¥{rent}", RED)
+            self.current_phase = GamePhase.WAITING
+        else:
+            # 资金不足，需要变卖资产
+            self._handle_insufficient_funds(player, rent, "支付过路费")
+    
+    def _handle_chance_card(self, player: Player) -> None:
+        """
+        处理机会卡
+        :param player: 玩家
+        """
+        card = self.card_manager.draw_chance_card()
+        self.current_phase = GamePhase.CARD_DISPLAY
+        
+        self._add_message(f"{player.name} 抽取机会卡", BLUE)
+    
+    def _handle_fate_card(self, player: Player) -> None:
+        """
+        处理命运卡
+        :param player: 玩家
+        """
+        card = self.card_manager.draw_fate_card()
+        self.current_phase = GamePhase.CARD_DISPLAY
+        
+        self._add_message(f"{player.name} 抽取命运卡", RED)
+    
+    def _handle_random_event(self, player: Player) -> None:
+        """
+        处理随机事件
+        :param player: 玩家
+        """
+        event = self.card_manager.draw_random_event()
+        self.current_phase = GamePhase.CARD_DISPLAY
+        
+        self._add_message(f"{player.name} 触发随机事件", ORANGE)
+    
+    def _handle_tax(self, player: Player, property_data: Dict[str, Any]) -> None:
+        """
+        处理税务
+        :param player: 玩家
+        :param property_data: 地块数据
+        """
+        tax_type = property_data.get("tax_type", "income")
+        tax_amount = property_data.get("tax_amount", 0)
+        name = property_data.get("name", "税务")
+        
+        # 检查护盾
+        if player.has_shield:
+            player.has_shield = False
+            self._add_message(f"{player.name} 的护盾抵挡了{name} ¥{tax_amount}", CYAN)
+            self.current_phase = GamePhase.WAITING
+            return
+        
+        # 支付税款
+        success, message = self.bank_system.collect_tax(player, tax_amount, name)
+        
+        if success:
+            self._add_message(f"{player.name} {message}", RED)
+            self.current_phase = GamePhase.WAITING
+        else:
+            # 资金不足
+            self._handle_insufficient_funds(player, tax_amount, name)
+    
+    def confirm_card(self) -> None:
+        """确认卡牌并执行效果"""
+        if not self.card_manager.is_showing_card or not self.card_manager.current_card:
+            return
+        
+        card = self.card_manager.current_card
+        player = self.players[self.current_player_idx]
+        
+        # 执行卡牌效果
+        result, special = self.card_manager.execute_card_effect(
+            card, player, self.players, self.board_manager
+        )
+        
+        self._add_message(result, GREEN if "获得" in result or "成功" in result else 
+                         (RED if "失去" in result or "无法" in result else WHITE))
+        
+        # 隐藏卡牌
+        self.card_manager.hide_card()
+        
+        # 处理特殊指令
+        if special == "teleported" or special == "moved":
+            # 传送或移动后需要处理新位置
+            self._handle_landing(player, player.position)
+        elif special == "go_to_jail":
+            # 进入监狱
+            self.current_phase = GamePhase.WAITING
+        elif special == "need_sell_assets":
+            # 需要变卖资产
+            # 这里简化处理，实际游戏中应该提示玩家
+            self.current_phase = GamePhase.WAITING
+        else:
+            self.current_phase = GamePhase.WAITING
+    
+    # ==================== 资金不足处理 ====================
+    
+    def _handle_insufficient_funds(self, player: Player, required: int, reason: str) -> None:
+        """
+        处理资金不足
+        :param player: 玩家
+        :param required: 需要的金额
+        :param reason: 原因
+        """
+        self._add_message(f"{player.name} 资金不足，需要 ¥{required} 来{reason}", RED)
+        
+        # 强制变卖资产
+        success, raised, message = self.bank_system.force_sell_assets(
+            player, required, self.board_manager
+        )
+        
+        if message:
+            self._add_message(message, ORANGE)
+        
+        # 检查是否足够
+        if player.cash + player.bank_deposit >= required:
+            # 重新尝试支付
+            if player.cash < required:
+                needed = required - player.cash
+                player.withdraw_from_bank(needed)
+            
+            player.subtract_cash(required)
+            self._add_message(f"{player.name} 通过变卖资产支付了 ¥{required}", ORANGE)
+            self.current_phase = GamePhase.WAITING
+        else:
+            # 破产
+            self._handle_bankruptcy(player)
+    
+    def _handle_bankruptcy(self, player: Player) -> None:
+        """
+        处理玩家破产
+        :param player: 破产的玩家
+        """
+        player.declare_bankruptcy()
+        self.current_phase = GamePhase.BANKRUPTCY
+        
+        self._add_message(f"{player.name} 宣告破产！", RED)
+        
+        # 收集存活玩家
+        alive_players = [p for p in self.players if not p.is_bankrupt]
+        
+        # 分配破产玩家的资产给存活玩家
+        if alive_players:
+            # 分配自有地产
+            for prop_id in list(player.properties.keys()):
+                # 随机分配给存活玩家
+                recipient = random.choice(alive_players)
+                recipient.properties[prop_id] = player.properties[prop_id]
+                self.board_manager.set_owner(prop_id, recipient.player_id)
+                self._add_message(f"{recipient.name} 获得了 {BOARD_DATA[prop_id]['name']}", GREEN)
+            
+            # 分配抵押地产（银行回收后重新分配）
+            for prop_id in list(player.mortgaged_properties.keys()):
+                recipient = random.choice(alive_players)
+                recipient.mortgaged_properties[prop_id] = player.mortgaged_properties[prop_id]
+                self.board_manager.set_owner(prop_id, recipient.player_id)
+                self.board_manager.set_mortgaged(prop_id, True)
+        
+        # 检查胜利条件
+        self._check_victory()
+    
+    # ==================== 胜利条件 ====================
+    
+    def _check_victory(self) -> bool:
+        """
+        检查胜利条件
+        :return: 是否有玩家获胜
+        """
+        alive_players = [p for p in self.players if not p.is_bankrupt]
+        
+        if len(alive_players) == 1:
+            # 只剩一个玩家，游戏结束
+            winner = alive_players[0]
+            self.current_phase = GamePhase.VICTORY
+            self.ui_manager.current_state = UIState.VICTORY
+            
+            self._add_message(f"游戏结束！{winner.name} 获胜！", GOLD)
+            return True
+        
+        return False
+    
+    # ==================== AI决策处理 ====================
+    
+    def _handle_ai_jail_decision(self, player: Player) -> None:
+        """
+        处理AI在监狱中的决策
+        :param player: AI玩家
+        """
+        # 简单AI的决策在AIController中
+        # 这里简化处理，AI会自动尝试
+        pass
+    
+    def process_ai_turn(self) -> None:
+        """处理AI玩家的回合"""
+        current_player = self.players[self.current_player_idx]
+        
+        if not current_player.is_ai() or current_player.is_bankrupt:
+            return
+        
+        # AI决策逻辑
+        # 简化版本，实际应该调用ai_controller.make_decision
+        
+        # 如果还没掷骰子
+        if not current_player.has_rolled:
+            # 延迟一下，让玩家看到AI的操作
+            pygame.time.wait(500)
+            self._roll_dice_action()
+    
+    # ==================== UI动作回调 ====================
+    
+    def _start_new_game(self) -> None:
+        """开始新游戏"""
+        # 简化：默认2个玩家，1个人1个AI
+        self.start_game(
+            num_players=2,
+            player_types=[PlayerType.HUMAN, PlayerType.AI_HARD]
+        )
+    
+    def _load_game(self) -> None:
+        """读取存档"""
+        if self.load_game():
+            self._add_message("读取存档成功！", GREEN)
+        else:
+            self._add_message("没有找到存档", RED)
+    
+    def _quit_game(self) -> None:
+        """退出游戏"""
+        pygame.quit()
+        exit()
+    
+    def _end_turn_action(self) -> None:
+        """结束回合动作"""
+        current_player = self.players[self.current_player_idx]
+        
+        if not current_player.has_rolled:
+            self._add_message("请先掷骰子！", RED)
+            return
+        
+        if self.current_phase == GamePhase.CARD_DISPLAY:
+            self._add_message("请先确认卡牌！", RED)
+            return
+        
+        if self.current_phase == GamePhase.BUYING:
+            # 不购买，直接结束
+            self.confirm_buy_property(False)
+        
+        self._end_turn()
+    
+    def _deposit_action(self) -> None:
+        """存款动作"""
+        current_player = self.players[self.current_player_idx]
+        
+        if current_player.cash <= 0:
+            self._add_message("没有现金可存", RED)
+            return
+        
+        # 简化：存一半现金
+        deposit_amount = current_player.cash // 2
+        if deposit_amount > 0:
+            success, message = self.bank_system.deposit(current_player, deposit_amount)
+            self._add_message(f"{current_player.name}: {message}", 
+                             GREEN if success else RED)
+    
+    def _withdraw_action(self) -> None:
+        """取款动作"""
+        current_player = self.players[self.current_player_idx]
+        
+        if current_player.bank_deposit <= 0:
+            self._add_message("没有存款可取", RED)
+            return
+        
+        # 简化：取一半存款
+        withdraw_amount = current_player.bank_deposit // 2
+        if withdraw_amount > 0:
+            success, message = self.bank_system.withdraw(current_player, withdraw_amount)
+            self._add_message(f"{current_player.name}: {message}", 
+                             GREEN if success else RED)
+    
+    def _show_items_action(self) -> None:
+        """显示道具背包动作"""
+        current_player = self.players[self.current_player_idx]
+        
+        items_info = []
+        for item_type, count in current_player.items.items():
+            if count > 0:
+                items_info.append(f"{ITEM_NAMES[item_type]} x{count}")
+        
+        if items_info:
+            self._add_message(f"道具背包: {', '.join(items_info)}", PURPLE)
+        else:
+            self._add_message("道具背包为空", GRAY)
+    
+    def _save_game_action(self) -> None:
+        """保存游戏动作"""
+        if self.save_game():
+            self._add_message("游戏已保存", GREEN)
+        else:
+            self._add_message("保存失败", RED)
+    
+    def _pause_action(self) -> None:
+        """暂停动作"""
+        self.game_paused = True
+        self.ui_manager.current_state = UIState.PAUSE
+    
+    def _resume_action(self) -> None:
+        """继续游戏动作"""
+        self.game_paused = False
+        self.ui_manager.current_state = UIState.GAMEPLAY
+    
+    def _return_to_menu_action(self) -> None:
+        """返回主菜单动作"""
+        self.game_started = False
+        self.game_paused = False
+        self.ui_manager.current_state = UIState.MAIN_MENU
+    
+    # ==================== 按钮状态更新 ====================
+    
+    def _update_button_states(self) -> None:
+        """更新按钮状态"""
+        if not self.game_started:
+            return
+        
+        current_player = self.players[self.current_player_idx]
+        
+        # 掷骰子按钮
+        can_roll = (not current_player.has_rolled and 
+                   self.current_phase in [GamePhase.ROLL_DICE, GamePhase.WAITING] and
+                   not current_player.is_bankrupt)
+        self.ui_manager.set_button_enabled("gameplay", "掷骰子", can_roll)
+        
+        # 结束回合按钮
+        can_end = (current_player.has_rolled and 
+                  self.current_phase in [GamePhase.WAITING])
+        self.ui_manager.set_button_enabled("gameplay", "结束回合", can_end)
+    
+    # ==================== 消息系统 ====================
+    
+    def _add_message(self, text: str, color: Tuple[int, int, int] = WHITE) -> None:
+        """
+        添加消息
+        :param text: 消息文本
+        :param color: 颜色
+        """
+        self.ui_manager.show_message(text, color, 3000)
+        print(f"[游戏消息] {text}")
+    
+    # ==================== 事件处理 ====================
+    
+    def handle_event(self, event: pygame.event.Event) -> bool:
+        """
+        处理游戏事件
+        :param event: Pygame事件
+        :return: 是否处理了事件
+        """
+        # UI事件处理
+        if self.ui_manager.handle_event(event):
+            return True
+        
+        # 点击卡牌确认
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if self.current_phase == GamePhase.CARD_DISPLAY:
+                if self.card_manager.is_card_clicked(
+                    event.pos, self.screen_width, self.screen_height
+                ):
+                    self.confirm_card()
+                    return True
+            
+            if self.current_phase == GamePhase.VICTORY:
+                # 胜利界面点击任意位置返回主菜单
+                self._return_to_menu_action()
+                return True
+        
+        # 空格键快捷操作
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_SPACE:
+                if self.current_phase == GamePhase.CARD_DISPLAY:
+                    self.confirm_card()
+                    return True
+                elif self.current_phase == GamePhase.BUYING:
+                    # 空格放弃购买
+                    self.confirm_buy_property(False)
+                    return True
+            
+            # Y/N 购买决策
+            if self.current_phase == GamePhase.BUYING:
+                if event.key == pygame.K_y:
+                    self.confirm_buy_property(True)
+                    return True
+                elif event.key == pygame.K_n:
+                    self.confirm_buy_property(False)
+                    return True
+        
+        return False
+    
+    # ==================== 更新 ====================
+    
+    def update(self) -> None:
+        """更新游戏状态"""
+        if not self.game_started or self.game_paused:
+            return
+        
+        # 更新动画
+        self.ui_manager.update_animations()
+        
+        # 更新骰子动画
+        current_time = pygame.time.get_ticks()
+        self.dice_manager.update_animation(current_time)
+        
+        # 处理AI回合
+        current_player = self.players[self.current_player_idx]
+        if current_player.is_ai() and not current_player.is_bankrupt:
+            self.process_ai_turn()
+        
+        # 更新按钮状态
+        self._update_button_states()
+    
+    # ==================== 渲染 ====================
+    
+    def render(self, surface: pygame.Surface) -> None:
+        """
+        渲染游戏界面
+        :param surface: 绘制目标表面
+        """
+        if self.ui_manager.current_state == UIState.MAIN_MENU:
+            self.ui_manager.draw_main_menu(surface)
+        
+        elif self.ui_manager.current_state == UIState.GAMEPLAY:
+            self.ui_manager.draw_gameplay(
+                surface, self.players, self.board_manager,
+                self.dice_manager, self.card_manager,
+                self.current_player_idx, self.turn_number
+            )
+        
+        elif self.ui_manager.current_state == UIState.PAUSE:
+            # 先绘制游戏背景
+            self.ui_manager.draw_gameplay(
+                surface, self.players, self.board_manager,
+                self.dice_manager, self.card_manager,
+                self.current_player_idx, self.turn_number
+            )
+            # 再绘制暂停界面
+            self.ui_manager.draw_pause(surface)
+        
+        elif self.ui_manager.current_state == UIState.VICTORY:
+            # 找到获胜者
+            winner = None
+            for player in self.players:
+                if not player.is_bankrupt:
+                    winner = player
+                    break
+            
+            if winner:
+                self.ui_manager.draw_victory(surface, winner, self.players, self.turn_number)
+    
+    # ==================== 存档系统 ====================
+    
+    def save_game(self) -> bool:
+        """
+        保存游戏
+        :return: 是否成功
+        """
+        try:
+            save_data = {
+                "game_started": self.game_started,
+                "turn_number": self.turn_number,
+                "current_player_idx": self.current_player_idx,
+                "num_players": self.num_players,
+                "players": [p.to_dict() for p in self.players],
+                "board_manager": self.board_manager.to_dict(),
+                "dice_manager": self.dice_manager.to_dict(),
+                "card_manager": self.card_manager.to_dict(),
+                "bank_system": self.bank_system.to_dict(),
+                "item_manager": self.item_manager.to_dict(),
+            }
+            
+            save_path = os.path.join(self.save_dir, SAVE_FILE_NAME)
+            with open(save_path, 'w', encoding='utf-8') as f:
+                json.dump(save_data, f, indent=2, ensure_ascii=False)
+            
+            return True
+        
+        except Exception as e:
+            print(f"保存失败: {e}")
+            return False
+    
+    def load_game(self) -> bool:
+        """
+        读取存档
+        :return: 是否成功
+        """
+        try:
+            save_path = os.path.join(self.save_dir, SAVE_FILE_NAME)
+            
+            if not os.path.exists(save_path):
+                return False
+            
+            with open(save_path, 'r', encoding='utf-8') as f:
+                save_data = json.load(f)
+            
+            # 恢复玩家
+            self.players = []
+            for player_data in save_data["players"]:
+                player = Player.from_dict(player_data)
+                self.players.append(player)
+            
+            # 恢复游戏状态
+            self.game_started = save_data.get("game_started", False)
+            self.turn_number = save_data.get("turn_number", 1)
+            self.current_player_idx = save_data.get("current_player_idx", 0)
+            self.num_players = save_data.get("num_players", 2)
+            
+            # 恢复管理器
+            self.board_manager = BoardManager()
+            self.board_manager.from_dict(save_data.get("board_manager", {}))
+            
+            self.dice_manager = DiceManager()
+            self.dice_manager.from_dict(save_data.get("dice_manager", {}))
+            
+            self.card_manager = CardManager()
+            self.card_manager.from_dict(save_data.get("card_manager", {}))
+            
+            self.bank_system = BankSystem()
+            self.bank_system.from_dict(save_data.get("bank_system", {}))
+            
+            self.item_manager = ItemManager()
+            self.item_manager.from_dict(save_data.get("item_manager", {}))
+            
+            # 重新初始化AI控制器
+            self.ai_controller = AIController(
+                self.board_manager,
+                self.bank_system,
+                self.item_manager
+            )
+            
+            # 设置UI状态
+            self.ui_manager.current_state = UIState.GAMEPLAY
+            self.current_phase = GamePhase.WAITING
+            
+            return True
+        
+        except Exception as e:
+            print(f"读取存档失败: {e}")
+            return False
