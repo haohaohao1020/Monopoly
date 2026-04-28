@@ -281,10 +281,17 @@ class BoardManager:
         # 基础过路费
         rent = int(base_price * RENT_MULTIPLIER[building_level])
         
-        # 如果垄断了整个街区，且没有建筑，基础租金翻倍
-        if building_level == 0 and district:
+        # 垄断加成
+        if district:
             if self.is_district_monopolized(district, owner_id):
-                rent = int(rent * MONOPOLY_RENT_MULTIPLIER)
+                if building_level == 0:
+                    # 空地垄断：过路费翻倍
+                    rent = int(rent * MONOPOLY_RENT_MULTIPLIER)
+                else:
+                    # 有建筑时，垄断额外加成（建筑等级越高，加成越多）
+                    # 小屋: +20%, 楼房: +40%, 大厦: +60%, 酒店: +80%
+                    building_bonus = 0.2 * building_level
+                    rent = int(rent * (1 + building_bonus))
         
         # 检查双倍收费卡效果
         owner = None
@@ -379,10 +386,30 @@ class BoardManager:
         :param players: 玩家列表（用于显示所有者颜色）
         :param fonts: 字典型（包含small, medium, large等字体）
         """
-        # 绘制棋盘背景
+        # 绘制棋盘背景 - 美化
         board_rect = pygame.Rect(BOARD_X, BOARD_Y, BOARD_OUTER_WIDTH, BOARD_OUTER_HEIGHT)
-        pygame.draw.rect(surface, (240, 240, 240), board_rect)
-        pygame.draw.rect(surface, BLACK, board_rect, width=3)
+        
+        # 外层深色边框
+        outer_border = pygame.Rect(BOARD_X - 3, BOARD_Y - 3, 
+                                   BOARD_OUTER_WIDTH + 6, BOARD_OUTER_HEIGHT + 6)
+        pygame.draw.rect(surface, (80, 60, 40), outer_border)
+        
+        # 中层木色边框
+        inner_border = pygame.Rect(BOARD_X - 1, BOARD_Y - 1, 
+                                   BOARD_OUTER_WIDTH + 2, BOARD_OUTER_HEIGHT + 2)
+        pygame.draw.rect(surface, (180, 140, 100), inner_border)
+        
+        # 棋盘内部区域
+        inner_rect = pygame.Rect(BOARD_X + 2, BOARD_Y + 2, 
+                                 BOARD_OUTER_WIDTH - 4, BOARD_OUTER_HEIGHT - 4)
+        pygame.draw.rect(surface, (250, 248, 245), inner_rect)
+        
+        # 中央区域（留白区域）- 使用角落大小作为边界
+        center_rect = pygame.Rect(BOARD_X + BOARD_CORNER_SIZE + 2,
+                                   BOARD_Y + BOARD_CORNER_SIZE + 2,
+                                   BOARD_OUTER_WIDTH - 2 * BOARD_CORNER_SIZE - 4,
+                                   BOARD_OUTER_HEIGHT - 2 * BOARD_CORNER_SIZE - 4)
+        pygame.draw.rect(surface, (245, 240, 235), center_rect)
         
         # 绘制每个地块
         for prop_id in range(40):
@@ -406,30 +433,40 @@ class BoardManager:
         name = prop_data["name"]
         district_color = prop_data.get("district_color")
         
-        # 确定背景色
-        bg_color = WHITE
+        # 确定背景色 - 美化颜色
+        bg_color = (255, 252, 248)
+        border_color = (100, 80, 60)
         if prop_type == PropertyType.START:
-            bg_color = GOLD
+            bg_color = (255, 235, 150)
+            border_color = (200, 160, 50)
         elif prop_type == PropertyType.JAIL:
-            bg_color = (200, 150, 150)
+            bg_color = (235, 200, 200)
+            border_color = (150, 100, 100)
         elif prop_type == PropertyType.FREE_PARKING:
-            bg_color = (150, 200, 150)
+            bg_color = (200, 235, 200)
+            border_color = (80, 150, 80)
         elif prop_type == PropertyType.GO_TO_JAIL:
-            bg_color = (255, 100, 100)
+            bg_color = (255, 160, 160)
+            border_color = (180, 60, 60)
         elif prop_type == PropertyType.CHANCE:
-            bg_color = (200, 200, 255)
+            bg_color = (210, 220, 255)
+            border_color = (80, 100, 180)
         elif prop_type == PropertyType.FATE:
-            bg_color = (255, 200, 200)
+            bg_color = (255, 210, 210)
+            border_color = (180, 100, 100)
         elif prop_type == PropertyType.TAX:
-            bg_color = (200, 200, 200)
+            bg_color = (220, 220, 220)
+            border_color = (120, 120, 120)
         elif prop_type == PropertyType.WELFARE:
-            bg_color = (200, 255, 200)
+            bg_color = (210, 255, 210)
+            border_color = (80, 160, 80)
         elif prop_type == PropertyType.RANDOM_EVENT:
-            bg_color = (255, 220, 180)
+            bg_color = (255, 235, 200)
+            border_color = (180, 140, 80)
         
-        # 绘制背景
-        pygame.draw.rect(surface, bg_color, rect)
-        pygame.draw.rect(surface, BLACK, rect, width=1)
+        # 绘制背景 - 圆角
+        pygame.draw.rect(surface, bg_color, rect, border_radius=4)
+        pygame.draw.rect(surface, border_color, rect, width=1, border_radius=4)
         
         # 如果是地产且有街区颜色，绘制顶部颜色条
         if prop_type == PropertyType.PROPERTY and district_color:

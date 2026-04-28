@@ -24,6 +24,7 @@ class GamePhase(Enum):
     MOVING = "moving"                # 移动中
     LANDING = "landing"              # 到达格子
     BUYING = "buying"                # 购买决策
+    UPGRADING = "upgrading"          # 升级建筑决策
     EVENT = "event"                  # 处理事件
     CARD_DISPLAY = "card_display"    # 显示卡牌
     BANKRUPTCY = "bankruptcy"        # 破产处理
@@ -375,9 +376,8 @@ class GameCore:
                 # 空地，可以购买
                 self._handle_buy_property(player, position)
             elif owner_id == player.player_id:
-                # 自己的地，无事发生
-                self._add_message(f"{player.name} 回到自己的地产", CYAN)
-                self.current_phase = GamePhase.WAITING
+                # 自己的地，检查是否可以升级建筑
+                self._handle_upgrade_opportunity(player, position)
             else:
                 # 别人的地，付过路费
                 self._handle_pay_rent(player, position, owner_id)
@@ -477,6 +477,97 @@ class GameCore:
                 self._add_message(f"资金不足，无法购买 {name}", RED)
         else:
             self._add_message(f"{player.name} 放弃购买 {name}", ORANGE)
+        
+        self.current_phase = GamePhase.WAITING
+    
+    def _handle_upgrade_opportunity(self, player: Player, position: int) -> None:
+        """
+        处理升级建筑的机会
+        :param player: 玩家
+        :param position: 位置
+        """
+        property_data = self.board_manager.get_property_data(position)
+        district = property_data.get("district", "")
+        building_level = self.board_manager.get_building_level(position)
+        name = property_data.get("name", "")
+        base_price = property_data.get("price", 0)
+        
+        # 检查是否已达最高等级
+        if building_level >= 4:
+            self._add_message(f"{name} 已达最高建筑等级", CYAN)
+            self.current_phase = GamePhase.WAITING
+            return
+        
+        # 检查是否垄断了整个街区（需要垄断才能升级）
+        if district:
+            if not self.board_manager.is_district_monopolized(district, player.player_id):
+                self._add_message(f"{player.name} 回到自己的地产 {name}（需垄断整个街区才能升级）", CYAN)
+                self.current_phase = GamePhase.WAITING
+                return
+        
+        # 计算升级费用
+        next_level = building_level + 1
+        upgrade_cost = int(base_price * BUILDING_COST_MULTIPLIER[next_level])
+        
+        # 建筑等级名称
+        building_names = ["", "小屋", "楼房", "大厦", "酒店"]
+        next_building_name = building_names[next_level]
+        
+        # 检查是否是AI
+        if player.is_ai():
+            # AI决策
+            if self.ai_controller.decide_upgrade_property(player, position):
+                if player.upgrade_property(position):
+                    new_level = player.properties.get(position, 0)
+                    self.board_manager.set_building_level(position, new_level)
+                    self._add_message(f"{player.name} 在 {name} 建造了{next_building_name}，花费 ¥{upgrade_cost}", GREEN)
+                else:
+                    self._add_message(f"{player.name} 资金不足，无法升级 {name}", RED)
+            else:
+                self._add_message(f"{player.name} 决定暂不升级 {name}", ORANGE)
+            self.current_phase = GamePhase.WAITING
+        else:
+            # 人类玩家，显示升级选项
+            self.current_phase = GamePhase.UPGRADING
+            # 更新事件数据用于UI显示
+            self.current_event_data = {
+                "player": player,
+                "position": position,
+                "property_data": property_data,
+                "building_level": building_level,
+                "upgrade_cost": upgrade_cost,
+                "next_building_name": next_building_name,
+            }
+            self._add_message(f"{name} 可升级为{next_building_name}，费用 ¥{upgrade_cost}，是否升级？", YELLOW)
+    
+    def confirm_upgrade(self, upgrade: bool) -> None:
+        """
+        确认是否升级建筑
+        :param upgrade: 是否升级
+        """
+        if self.current_phase != GamePhase.UPGRADING:
+            return
+        
+        player = self.current_event_data.get("player")
+        position = self.current_event_data.get("position")
+        property_data = self.current_event_data.get("property_data", {})
+        upgrade_cost = self.current_event_data.get("upgrade_cost", 0)
+        next_building_name = self.current_event_data.get("next_building_name", "")
+        
+        if not player or position is None:
+            return
+        
+        name = property_data.get("name", "")
+        
+        if upgrade:
+            if player.upgrade_property(position):
+                new_level = player.properties.get(position, 0)
+                self.board_manager.set_building_level(position, new_level)
+                self._add_message(f"{player.name} 在 {name} 建造了{next_building_name}，花费 ¥{upgrade_cost}", GREEN)
+            else:
+                self._add_message(f"资金不足，无法升级 {name}", RED)
+        else:
+            self._add_message(f"{player.name} 放弃升级 {name}", ORANGE)
         
         self.current_phase = GamePhase.WAITING
     
@@ -889,6 +980,15 @@ class GameCore:
                     self.confirm_buy_property(False)
                     return True
             
+            if self.current_phase == GamePhase.UPGRADING:
+                click_result = self.ui_manager.check_upgrade_button_click(event.pos)
+                if click_result == "upgrade":
+                    self.confirm_upgrade(True)
+                    return True
+                elif click_result == "no_upgrade":
+                    self.confirm_upgrade(False)
+                    return True
+            
             if self.current_phase == GamePhase.CARD_DISPLAY:
                 if self.card_manager.is_card_clicked(
                     event.pos, self.screen_width, self.screen_height
@@ -911,14 +1011,26 @@ class GameCore:
                     # 空格放弃购买
                     self.confirm_buy_property(False)
                     return True
+                elif self.current_phase == GamePhase.UPGRADING:
+                    # 空格放弃升级
+                    self.confirm_upgrade(False)
+                    return True
             
-            # Y/N 购买决策
+            # Y/N 购买/升级决策
             if self.current_phase == GamePhase.BUYING:
                 if event.key == pygame.K_y:
                     self.confirm_buy_property(True)
                     return True
                 elif event.key == pygame.K_n:
                     self.confirm_buy_property(False)
+                    return True
+            
+            if self.current_phase == GamePhase.UPGRADING:
+                if event.key == pygame.K_y:
+                    self.confirm_upgrade(True)
+                    return True
+                elif event.key == pygame.K_n:
+                    self.confirm_upgrade(False)
                     return True
         
         return False
@@ -958,6 +1070,8 @@ class GameCore:
         elif self.ui_manager.current_state == UIState.GAMEPLAY:
             # 准备购买数据（如果在购买阶段）
             buy_property_data = None
+            upgrade_property_data = None
+            
             if self.current_phase == GamePhase.BUYING and self.current_event_data:
                 player = self.current_event_data.get("player")
                 property_data = self.current_event_data.get("property_data", {})
@@ -970,12 +1084,29 @@ class GameCore:
                         "player_cash": player.cash,
                         "player_bank": player.bank_deposit,
                     }
+            elif self.current_phase == GamePhase.UPGRADING and self.current_event_data:
+                player = self.current_event_data.get("player")
+                property_data = self.current_event_data.get("property_data", {})
+                building_level = self.current_event_data.get("building_level", 0)
+                upgrade_cost = self.current_event_data.get("upgrade_cost", 0)
+                next_building_name = self.current_event_data.get("next_building_name", "")
+                
+                if player and property_data:
+                    upgrade_property_data = {
+                        "name": property_data.get("name", "未知"),
+                        "district": property_data.get("district", ""),
+                        "current_level": building_level,
+                        "upgrade_cost": upgrade_cost,
+                        "next_building_name": next_building_name,
+                        "player_cash": player.cash,
+                        "player_bank": player.bank_deposit,
+                    }
             
             self.ui_manager.draw_gameplay(
                 surface, self.players, self.board_manager,
                 self.dice_manager, self.card_manager,
                 self.current_player_idx, self.turn_number,
-                buy_property_data
+                buy_property_data, upgrade_property_data
             )
         
         elif self.ui_manager.current_state == UIState.PAUSE:

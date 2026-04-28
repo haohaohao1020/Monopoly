@@ -127,6 +127,54 @@ class AIController:
         # 随机决策
         return random.random() < buy_chance
     
+    def decide_upgrade_property(self, player: Player, property_id: int) -> bool:
+        """
+        决定是否升级特定位置的建筑（当玩家停在自己的地产上时）
+        :param player: AI玩家
+        :param property_id: 地块ID
+        :return: 是否升级
+        """
+        # 检查是否已达最高等级
+        current_level = player.properties.get(property_id, 0)
+        if current_level >= 4:
+            return False
+        
+        # 检查是否垄断了街区（必须垄断才能升级）
+        property_data = self.board_manager.get_property_data(property_id)
+        district = property_data.get("district")
+        if district:
+            if not self.board_manager.is_district_monopolized(district, player.player_id):
+                return False
+        
+        # 计算升级费用
+        upgrade_cost = self.board_manager.calculate_upgrade_cost(property_id)
+        
+        # 检查资金是否足够
+        total_available = player.cash + player.bank_deposit
+        if upgrade_cost > total_available:
+            return False
+        
+        # 保留一定的应急资金
+        emergency_buffer = 5000
+        if total_available - upgrade_cost < emergency_buffer:
+            return False
+        
+        # 升级概率
+        if player.player_type == PlayerType.AI_HARD:
+            upgrade_chance = AI_HARD_UPGRADE_CHANCE
+        else:
+            upgrade_chance = AI_EASY_UPGRADE_CHANCE
+        
+        # 困难AI更倾向于升级高价值地产
+        if player.player_type == PlayerType.AI_HARD:
+            price = property_data.get("price", 0)
+            # 高价地产优先升级
+            if price > 2000:
+                upgrade_chance = min(0.95, upgrade_chance + 0.2)
+        
+        # 随机决策
+        return random.random() < upgrade_chance
+    
     # ==================== 监狱决策 ====================
     
     def _decide_jail_action(self, player: Player) -> Tuple[AIActionType, Dict[str, Any]]:

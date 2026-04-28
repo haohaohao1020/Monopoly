@@ -246,17 +246,28 @@ class UIManager:
         self.sidebar_width = self.screen_width - self.sidebar_x - 20
         self.sidebar_height = BOARD_OUTER_HEIGHT
         
-        # 骰子区域
+        # 各区域位置（从上到下）
+        # 1. 顶部信息区 (回合 + 当前玩家)
+        self.top_info_height = 80
+        
+        # 2. 骰子区域
+        self.dice_area_height = 90
         self.dice_x = self.sidebar_x
-        self.dice_y = self.sidebar_y
+        self.dice_y = self.sidebar_y + self.top_info_height
         self.dice_size = 50
         
-        # 按钮区域
+        # 3. 按钮区域（5个按钮行）
         self.button_area_x = self.sidebar_x
-        self.button_area_y = self.sidebar_y + 150
         self.button_width = 150
         self.button_height = 40
-        self.button_spacing = 15
+        self.button_spacing = 12
+        self.button_rows = 5
+        self.button_area_height = self.button_rows * (self.button_height + self.button_spacing)
+        self.button_area_y = self.dice_y + self.dice_area_height + 10
+        
+        # 4. 玩家信息区域（剩余空间）
+        self.player_info_y = self.button_area_y + self.button_area_height + 10
+        self.player_info_height = self.sidebar_y + self.sidebar_height - self.player_info_y
     
     # ==================== 主菜单 ====================
     
@@ -405,7 +416,8 @@ class UIManager:
                       board_manager: BoardManager, dice_manager: DiceManager,
                       card_manager: CardManager, current_player_idx: int,
                       turn_number: int,
-                      buy_property_data: Optional[Dict[str, Any]] = None) -> None:
+                      buy_property_data: Optional[Dict[str, Any]] = None,
+                      upgrade_property_data: Optional[Dict[str, Any]] = None) -> None:
         """
         绘制游戏界面
         :param surface: 绘制目标表面
@@ -416,6 +428,7 @@ class UIManager:
         :param current_player_idx: 当前玩家索引
         :param turn_number: 当前回合数
         :param buy_property_data: 购买地产数据（如果有）
+        :param upgrade_property_data: 升级地产数据（如果有）
         """
         # 背景
         surface.fill((230, 230, 230))
@@ -439,6 +452,10 @@ class UIManager:
         # 绘制购买面板（如果有）
         if buy_property_data:
             self._draw_buy_property_panel(surface, buy_property_data)
+        
+        # 绘制升级面板（如果有）
+        if upgrade_property_data:
+            self._draw_upgrade_property_panel(surface, upgrade_property_data)
         
         # 绘制卡牌（如果有显示）
         if card_manager.is_showing_card:
@@ -548,6 +565,114 @@ class UIManager:
         
         return None
     
+    def _draw_upgrade_property_panel(self, surface: pygame.Surface, 
+                                       upgrade_data: Dict[str, Any]) -> None:
+        """
+        绘制升级建筑面板
+        :param surface: 绘制目标表面
+        :param upgrade_data: 升级数据
+        """
+        property_name = upgrade_data.get("name", "未知地产")
+        district = upgrade_data.get("district", "")
+        current_level = upgrade_data.get("current_level", 0)
+        upgrade_cost = upgrade_data.get("upgrade_cost", 0)
+        next_building_name = upgrade_data.get("next_building_name", "建筑")
+        player_cash = upgrade_data.get("player_cash", 0)
+        player_bank = upgrade_data.get("player_bank", 0)
+        total_available = player_cash + player_bank
+        can_afford = total_available >= upgrade_cost
+        
+        # 建筑等级名称
+        building_names = ["空地", "小屋", "楼房", "大厦", "酒店"]
+        current_building_name = building_names[current_level] if current_level < len(building_names) else "未知"
+        
+        # 面板尺寸
+        panel_width = 380
+        panel_height = 240
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        # 绘制半透明遮罩
+        overlay = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 128))
+        surface.blit(overlay, (0, 0))
+        
+        # 绘制面板背景
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (240, 255, 240), panel_rect, 15)
+        pygame.draw.rect(surface, (50, 100, 50), panel_rect, width=3, border_radius=15)
+        
+        # 标题
+        title_font = self.fonts["large"]
+        Helpers.draw_text(surface, "升级建筑", title_font, (50, 100, 50),
+                         panel_x + panel_width // 2, panel_y + 25, center=True)
+        
+        # 地产名称和街区
+        name_font = self.fonts["medium"]
+        Helpers.draw_text(surface, property_name, name_font, BLACK,
+                         panel_x + panel_width // 2, panel_y + 60, center=True)
+        
+        if district:
+            Helpers.draw_text(surface, f"街区: {district}", self.fonts["small"], DARK_GRAY,
+                             panel_x + panel_width // 2, panel_y + 85, center=True)
+        
+        # 当前建筑等级
+        Helpers.draw_text(surface, f"当前: {current_building_name} → 升级为: {next_building_name}", 
+                         self.fonts["small"], DARK_GRAY,
+                         panel_x + panel_width // 2, panel_y + 108, center=True)
+        
+        # 升级费用
+        cost_color = GREEN if can_afford else RED
+        Helpers.draw_text(surface, f"升级费用: {upgrade_cost:,}", name_font, cost_color,
+                         panel_x + panel_width // 2, panel_y + 135, center=True)
+        
+        # 玩家资金
+        funds_text = f"你的资金: 现金{player_cash:,} + 存款{player_bank:,} = {total_available:,}"
+        Helpers.draw_text(surface, funds_text, self.fonts["small"], DARK_GRAY,
+                         panel_x + panel_width // 2, panel_y + 160, center=True)
+        
+        # 按钮区域
+        button_width = 120
+        button_height = 35
+        button_y = panel_y + panel_height - 50
+        
+        # 升级按钮
+        upgrade_button_x = panel_x + 40
+        upgrade_rect = pygame.Rect(upgrade_button_x, button_y, button_width, button_height)
+        
+        if can_afford:
+            Helpers.draw_button(surface, upgrade_rect, "升级 [Y]", self.fonts["medium"],
+                               GREEN, WHITE, BLACK, 2, 8)
+        else:
+            Helpers.draw_button(surface, upgrade_rect, "资金不足", self.fonts["medium"],
+                               GRAY, WHITE, DARK_GRAY, 2, 8)
+        
+        # 不升级按钮
+        no_upgrade_button_x = panel_x + panel_width - button_width - 40
+        no_upgrade_rect = pygame.Rect(no_upgrade_button_x, button_y, button_width, button_height)
+        Helpers.draw_button(surface, no_upgrade_rect, "放弃 [N]", self.fonts["medium"],
+                           (180, 180, 180), WHITE, BLACK, 2, 8)
+        
+        # 存储按钮位置用于点击检测
+        self._upgrade_button_rect = upgrade_rect if can_afford else None
+        self._no_upgrade_button_rect = no_upgrade_rect
+    
+    def check_upgrade_button_click(self, mouse_pos: Tuple[int, int]) -> Optional[str]:
+        """
+        检查升级面板按钮点击
+        :param mouse_pos: 鼠标位置
+        :return: "upgrade" 或 "no_upgrade" 或 None
+        """
+        if hasattr(self, '_no_upgrade_button_rect') and self._no_upgrade_button_rect:
+            if self._no_upgrade_button_rect.collidepoint(mouse_pos):
+                return "no_upgrade"
+        
+        if hasattr(self, '_upgrade_button_rect') and self._upgrade_button_rect:
+            if self._upgrade_button_rect.collidepoint(mouse_pos):
+                return "upgrade"
+        
+        return None
+    
     def _draw_player_tokens(self, surface: pygame.Surface, players: List[Player],
                              board_manager: BoardManager) -> None:
         """
@@ -607,79 +732,127 @@ class UIManager:
         sidebar_rect = pygame.Rect(self.sidebar_x, self.sidebar_y, 
                                    self.sidebar_width, self.sidebar_height)
         
-        # 背景
-        pygame.draw.rect(surface, (245, 245, 245), sidebar_rect)
-        pygame.draw.rect(surface, BLACK, sidebar_rect, width=2)
+        # 美化背景 - 渐变效果模拟
+        pygame.draw.rect(surface, (250, 250, 255), sidebar_rect)
+        pygame.draw.rect(surface, (100, 100, 150), sidebar_rect, width=2)
+        
+        # ===== 1. 顶部信息区 =====
+        top_rect = pygame.Rect(self.sidebar_x, self.sidebar_y, 
+                               self.sidebar_width, self.top_info_height)
+        # 顶部渐变背景
+        pygame.draw.rect(surface, (220, 230, 250), top_rect)
+        pygame.draw.line(surface, (150, 150, 200),
+                        (self.sidebar_x, self.sidebar_y + self.top_info_height),
+                        (self.sidebar_x + self.sidebar_width, self.sidebar_y + self.top_info_height), 2)
         
         # 回合信息
-        y = self.sidebar_y + 10
-        turn_text = f"回合: {turn_number}"
-        Helpers.draw_text(surface, turn_text, self.fonts["medium"], BLACK,
-                         self.sidebar_x + 10, y)
+        y = self.sidebar_y + 12
+        turn_text = f"第 {turn_number} 回合"
+        Helpers.draw_text(surface, turn_text, self.fonts["medium"], (50, 50, 100),
+                         self.sidebar_x + self.sidebar_width // 2, y, center=True)
         
         # 当前玩家
         if 0 <= current_player_idx < len(players):
             current_player = players[current_player_idx]
             y += 30
+            
+            # 当前玩家高亮背景
+            current_bg_rect = pygame.Rect(self.sidebar_x + 10, y - 5, 
+                                          self.sidebar_width - 20, 28)
+            pygame.draw.rect(surface, current_player.color, current_bg_rect, border_radius=5)
+            pygame.draw.rect(surface, (50, 50, 50), current_bg_rect, width=2, border_radius=5)
+            
             status_text = f"当前: {current_player.name}"
-            Helpers.draw_text(surface, status_text, self.fonts["medium"], current_player.color,
-                             self.sidebar_x + 10, y)
+            # 使用对比色显示文字
+            text_color = WHITE if sum(current_player.color) < 382 else BLACK
+            Helpers.draw_text(surface, status_text, self.fonts["small"], text_color,
+                             self.sidebar_x + self.sidebar_width // 2, y + 9, center=True)
         
-        # 分隔线
-        y += 40
-        pygame.draw.line(surface, BLACK, 
-                        (self.sidebar_x, y), 
-                        (self.sidebar_x + self.sidebar_width, y), 2)
+        # ===== 4. 玩家信息区域（在按钮区域下方） =====
+        y = self.player_info_y
         
-        # 玩家信息列表
-        y += 15
+        # 玩家信息区域标题
+        title_rect = pygame.Rect(self.sidebar_x, y, self.sidebar_width, 25)
+        pygame.draw.rect(surface, (200, 200, 220), title_rect)
+        pygame.draw.line(surface, (150, 150, 180),
+                        (self.sidebar_x, y + 25),
+                        (self.sidebar_x + self.sidebar_width, y + 25), 1)
+        
+        Helpers.draw_text(surface, "玩家信息", self.fonts["small"], (50, 50, 100),
+                         self.sidebar_x + self.sidebar_width // 2, y + 12, center=True)
+        y += 30
+        
+        # 玩家信息列表 - 带卡片式背景
         for player in players:
+            # 玩家卡片背景
+            card_height = 100
+            card_rect = pygame.Rect(self.sidebar_x + 5, y, 
+                                   self.sidebar_width - 10, card_height)
+            
             if player.is_bankrupt:
-                # 破产玩家显示灰色
+                # 破产玩家灰色背景
+                pygame.draw.rect(surface, (230, 230, 230), card_rect, border_radius=8)
+                pygame.draw.rect(surface, (180, 180, 180), card_rect, width=1, border_radius=8)
                 name_color = GRAY
+            elif player.is_current_turn:
+                # 当前回合玩家高亮
+                pygame.draw.rect(surface, (240, 248, 255), card_rect, border_radius=8)
+                pygame.draw.rect(surface, player.color, card_rect, width=2, border_radius=8)
+                name_color = player.color
             else:
+                # 普通玩家
+                pygame.draw.rect(surface, (245, 245, 250), card_rect, border_radius=8)
+                pygame.draw.rect(surface, (200, 200, 210), card_rect, width=1, border_radius=8)
                 name_color = player.color
             
+            # 玩家颜色标识条
+            color_bar_rect = pygame.Rect(self.sidebar_x + 5, y, 6, card_height)
+            pygame.draw.rect(surface, player.color, color_bar_rect, 
+                            border_top_left_radius=8, border_bottom_left_radius=8)
+            
             # 玩家名称和状态
-            status = " [破产]" if player.is_bankrupt else ""
+            status = ""
+            if player.is_bankrupt:
+                status = " [破产]"
             if player.is_in_jail:
                 status += " [监狱]"
-            if player.is_current_turn:
-                status += " [当前]"
             
             name_text = f"{player.name}{status}"
-            name_rect = Helpers.draw_text(surface, name_text, self.fonts["small"], name_color,
-                                          self.sidebar_x + 10, y)
+            Helpers.draw_text(surface, name_text, self.fonts["small"], name_color,
+                             self.sidebar_x + 18, y + 8)
             
-            # 资产信息
-            y += 20
-            cash_text = f"现金: ¥{player.cash:,}"
-            Helpers.draw_text(surface, cash_text, self.fonts["small"], BLACK,
-                             self.sidebar_x + 15, y)
+            # 资产信息 - 两列布局
+            info_y = y + 28
+            col1_x = self.sidebar_x + 18
+            col2_x = self.sidebar_x + self.sidebar_width // 2 + 10
             
-            y += 15
-            bank_text = f"存款: ¥{player.bank_deposit:,}"
-            Helpers.draw_text(surface, bank_text, self.fonts["small"], BLACK,
-                             self.sidebar_x + 15, y)
+            # 现金
+            cash_text = f"现金: {player.cash:,}"
+            Helpers.draw_text(surface, cash_text, self.fonts["small"], BLACK, col1_x, info_y)
             
-            y += 15
-            assets_text = f"总资产: ¥{player.get_total_assets():,}"
-            Helpers.draw_text(surface, assets_text, self.fonts["small"], DARK_GRAY,
-                             self.sidebar_x + 15, y)
+            # 存款
+            bank_text = f"存款: {player.bank_deposit:,}"
+            Helpers.draw_text(surface, bank_text, self.fonts["small"], BLACK, col2_x, info_y)
             
-            y += 15
-            prop_count = len(player.properties) + len(player.mortgaged_properties)
+            info_y += 18
+            
+            # 总资产（加粗显示）
+            assets_text = f"总资产: {player.get_total_assets():,}"
+            Helpers.draw_text(surface, assets_text, self.fonts["small"], (50, 100, 50),
+                             col1_x, info_y)
+            
+            info_y += 18
+            
+            # 地产数量
+            prop_count = len(player.properties)
+            mort_count = len(player.mortgaged_properties)
             prop_text = f"地产: {prop_count}处"
-            Helpers.draw_text(surface, prop_text, self.fonts["small"], BLACK,
-                             self.sidebar_x + 15, y)
+            if mort_count > 0:
+                prop_text += f" (抵押{mort_count})"
+            Helpers.draw_text(surface, prop_text, self.fonts["small"], DARK_GRAY,
+                             col1_x, info_y)
             
-            y += 30
-            
-            # 分隔线
-            pygame.draw.line(surface, LIGHT_GRAY,
-                            (self.sidebar_x + 5, y),
-                            (self.sidebar_x + self.sidebar_width - 5, y), 1)
-            y += 5
+            y += card_height + 8
     
     def _draw_dice(self, surface: pygame.Surface, dice_manager: DiceManager) -> None:
         """
@@ -687,32 +860,39 @@ class UIManager:
         :param surface: 绘制目标表面
         :param dice_manager: 骰子管理器
         """
-        # 骰子背景框
+        # 骰子背景框 - 美化
         dice_bg_rect = pygame.Rect(self.dice_x, self.dice_y, 
                                    self.sidebar_width, 80)
-        pygame.draw.rect(surface, (220, 220, 220), dice_bg_rect)
-        pygame.draw.rect(surface, BLACK, dice_bg_rect, width=2)
+        pygame.draw.rect(surface, (252, 248, 245), dice_bg_rect, border_radius=12)
+        pygame.draw.rect(surface, (200, 160, 120), dice_bg_rect, width=2, border_radius=12)
+        
+        # 标题
+        Helpers.draw_text(surface, "🎲 骰子", self.fonts["small"], (100, 70, 50),
+                         self.dice_x + 12, self.dice_y + 8)
         
         # 绘制两个骰子
         dice_manager.draw_both_dice(surface, 
                                      self.dice_x + 20, 
-                                     self.dice_y + 15,
-                                     spacing=10,
+                                     self.dice_y + 28,
+                                     spacing=15,
                                      size=self.dice_size)
         
         # 如果有结果，显示总点数
         if dice_manager.dice1_value > 0 and dice_manager.dice2_value > 0:
             total = dice_manager.dice1_value + dice_manager.dice2_value
-            total_text = f"总计: {total}"
-            Helpers.draw_text(surface, total_text, self.fonts["medium"], BLACK,
-                             self.dice_x + self.dice_size * 2 + 50, 
-                             self.dice_y + 25)
+            total_text = f"点数: {total}"
+            Helpers.draw_text(surface, total_text, self.fonts["medium"], (70, 50, 30),
+                             self.dice_x + self.dice_size * 2 + 55, 
+                             self.dice_y + 32)
             
             if dice_manager.is_double():
-                double_text = "双倍!"
-                Helpers.draw_text(surface, double_text, self.fonts["medium"], RED,
-                                 self.dice_x + self.dice_size * 2 + 50, 
-                                 self.dice_y + 50)
+                # 双倍标记 - 美化
+                double_bg = pygame.Rect(self.dice_x + self.dice_size * 2 + 50, 
+                                       self.dice_y + 52, 60, 22)
+                pygame.draw.rect(surface, (245, 80, 80), double_bg, border_radius=6)
+                Helpers.draw_text(surface, "双倍!", self.fonts["small"], WHITE,
+                                 self.dice_x + self.dice_size * 2 + 58, 
+                                 self.dice_y + 56)
     
     def _draw_temporary_message(self, surface: pygame.Surface) -> None:
         """
