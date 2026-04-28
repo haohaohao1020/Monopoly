@@ -404,7 +404,8 @@ class UIManager:
     def draw_gameplay(self, surface: pygame.Surface, players: List[Player],
                       board_manager: BoardManager, dice_manager: DiceManager,
                       card_manager: CardManager, current_player_idx: int,
-                      turn_number: int) -> None:
+                      turn_number: int,
+                      buy_property_data: Optional[Dict[str, Any]] = None) -> None:
         """
         绘制游戏界面
         :param surface: 绘制目标表面
@@ -414,6 +415,7 @@ class UIManager:
         :param card_manager: 卡牌管理器
         :param current_player_idx: 当前玩家索引
         :param turn_number: 当前回合数
+        :param buy_property_data: 购买地产数据（如果有）
         """
         # 背景
         surface.fill((230, 230, 230))
@@ -434,6 +436,10 @@ class UIManager:
         for button in self.buttons["gameplay"]:
             button.draw(surface, self.fonts["small"])
         
+        # 绘制购买面板（如果有）
+        if buy_property_data:
+            self._draw_buy_property_panel(surface, buy_property_data)
+        
         # 绘制卡牌（如果有显示）
         if card_manager.is_showing_card:
             card_manager.draw_card_display(surface, self.fonts, self.screen_width, self.screen_height)
@@ -443,6 +449,104 @@ class UIManager:
         
         # 绘制临时消息
         self._draw_temporary_message(surface)
+    
+    def _draw_buy_property_panel(self, surface: pygame.Surface, 
+                                   buy_data: Dict[str, Any]) -> None:
+        """
+        绘制购买地产面板
+        :param surface: 绘制目标表面
+        :param buy_data: 购买数据
+        """
+        property_name = buy_data.get("name", "未知地产")
+        price = buy_data.get("price", 0)
+        district = buy_data.get("district", "")
+        player_cash = buy_data.get("player_cash", 0)
+        player_bank = buy_data.get("player_bank", 0)
+        total_available = player_cash + player_bank
+        can_afford = total_available >= price
+        
+        # 面板尺寸
+        panel_width = 350
+        panel_height = 200
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        # 绘制半透明遮罩
+        overlay = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 128))
+        surface.blit(overlay, (0, 0))
+        
+        # 绘制面板背景
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (255, 255, 240), panel_rect, 15)
+        pygame.draw.rect(surface, (100, 100, 100), panel_rect, width=3, border_radius=15)
+        
+        # 标题
+        title_font = self.fonts["large"]
+        Helpers.draw_text(surface, "购买地产", title_font, (50, 50, 150),
+                         panel_x + panel_width // 2, panel_y + 25, center=True)
+        
+        # 地产名称
+        name_font = self.fonts["medium"]
+        Helpers.draw_text(surface, property_name, name_font, BLACK,
+                         panel_x + panel_width // 2, panel_y + 60, center=True)
+        
+        # 街区信息
+        if district:
+            Helpers.draw_text(surface, f"街区: {district}", self.fonts["small"], DARK_GRAY,
+                             panel_x + panel_width // 2, panel_y + 85, center=True)
+        
+        # 价格
+        price_color = GREEN if can_afford else RED
+        Helpers.draw_text(surface, f"价格: {price:,}", name_font, price_color,
+                         panel_x + panel_width // 2, panel_y + 110, center=True)
+        
+        # 玩家资金
+        funds_text = f"你的资金: 现金{player_cash:,} + 存款{player_bank:,} = {total_available:,}"
+        Helpers.draw_text(surface, funds_text, self.fonts["small"], DARK_GRAY,
+                         panel_x + panel_width // 2, panel_y + 135, center=True)
+        
+        # 按钮区域
+        button_width = 120
+        button_height = 35
+        button_y = panel_y + panel_height - 50
+        
+        # 购买按钮
+        buy_button_x = panel_x + 40
+        buy_rect = pygame.Rect(buy_button_x, button_y, button_width, button_height)
+        
+        if can_afford:
+            Helpers.draw_button(surface, buy_rect, "购买 [Y]", self.fonts["medium"],
+                               GREEN, WHITE, BLACK, 2, 8)
+        else:
+            Helpers.draw_button(surface, buy_rect, "资金不足", self.fonts["medium"],
+                               GRAY, WHITE, DARK_GRAY, 2, 8)
+        
+        # 不购买按钮
+        no_buy_button_x = panel_x + panel_width - button_width - 40
+        no_buy_rect = pygame.Rect(no_buy_button_x, button_y, button_width, button_height)
+        Helpers.draw_button(surface, no_buy_rect, "放弃 [N]", self.fonts["medium"],
+                           (200, 100, 100), WHITE, BLACK, 2, 8)
+        
+        # 存储按钮位置用于点击检测
+        self._buy_button_rect = buy_rect if can_afford else None
+        self._no_buy_button_rect = no_buy_rect
+    
+    def check_buy_button_click(self, mouse_pos: Tuple[int, int]) -> Optional[str]:
+        """
+        检查购买面板按钮点击
+        :param mouse_pos: 鼠标位置
+        :return: "buy" 或 "no_buy" 或 None
+        """
+        if hasattr(self, '_no_buy_button_rect') and self._no_buy_button_rect:
+            if self._no_buy_button_rect.collidepoint(mouse_pos):
+                return "no_buy"
+        
+        if hasattr(self, '_buy_button_rect') and self._buy_button_rect:
+            if self._buy_button_rect.collidepoint(mouse_pos):
+                return "buy"
+        
+        return None
     
     def _draw_player_tokens(self, surface: pygame.Surface, players: List[Player],
                              board_manager: BoardManager) -> None:

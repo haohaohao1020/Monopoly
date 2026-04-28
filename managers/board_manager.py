@@ -455,6 +455,8 @@ class BoardManager:
         
         # 如果有所有者，绘制所有者颜色标记
         owner_id = prop_state.get("owner_id")
+        is_mortgaged = prop_state.get("is_mortgaged", False)
+        
         if owner_id is not None:
             # 找到对应玩家
             owner_color = GRAY
@@ -463,39 +465,111 @@ class BoardManager:
                     owner_color = player.color
                     break
             
-            # 绘制小方块表示所有者
-            marker_size = 8
-            if pos_data["is_corner"]:
-                marker_rect = pygame.Rect(rect.x + rect.width - marker_size - 2, 
-                                          rect.y + 2, marker_size, marker_size)
-            else:
-                marker_rect = pygame.Rect(rect.x + 2, rect.y + 2, marker_size, marker_size)
-            pygame.draw.rect(surface, owner_color, marker_rect)
-            pygame.draw.rect(surface, BLACK, marker_rect, width=1)
+            # 绘制更明显的所有者边框 - 加粗的彩色边框
+            border_width = 3
+            pygame.draw.rect(surface, owner_color, rect, width=border_width)
+            
+            # 如果是抵押状态，绘制红色斜纹覆盖
+            if is_mortgaged:
+                # 绘制半透明红色覆盖层表示抵押
+                overlay = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+                overlay.fill((255, 0, 0, 100))
+                surface.blit(overlay, (rect.x, rect.y))
+                
+                # 绘制"抵押"文字
+                font = fonts.get("small", pygame.font.Font(None, 12))
+                Helpers.draw_text(surface, "抵押", font, RED, 
+                                 rect.centerx, rect.centery - 5, center=True)
         
         # 绘制建筑等级图标
         building_level = prop_state.get("building_level", 0)
         if building_level > 0 and prop_type == PropertyType.PROPERTY:
-            # 使用不同颜色/大小表示建筑等级
-            for i in range(building_level):
-                if building_level == 4:
-                    # 豪华酒店 - 红色大正方形
-                    hotel_size = 12
-                    hotel_rect = pygame.Rect(rect.centerx - hotel_size//2, 
-                                             rect.centery - hotel_size//2,
-                                             hotel_size, hotel_size)
-                    pygame.draw.rect(surface, RED, hotel_rect)
-                    pygame.draw.rect(surface, BLACK, hotel_rect, width=1)
-                    break
+            # 建筑等级名称
+            building_names = ["", "小屋", "楼房", "大厦", "酒店"]
+            
+            if building_level == 4:
+                # 豪华酒店 - 大型红色正方形带"★"
+                hotel_size = 18
+                hotel_rect = pygame.Rect(rect.centerx - hotel_size//2, 
+                                         rect.centery - hotel_size//2,
+                                         hotel_size, hotel_size)
+                pygame.draw.rect(surface, RED, hotel_rect)
+                pygame.draw.rect(surface, (150, 0, 0), hotel_rect, width=2)
+                
+                # 绘制星号或"H"
+                font = fonts.get("medium", pygame.font.Font(None, 16))
+                Helpers.draw_text(surface, "★", font, WHITE, 
+                                 rect.centerx, rect.centery, center=True)
+            else:
+                # 普通建筑 - 用不同颜色和形状区分
+                colors = [
+                    None,                    # 0级 - 无建筑
+                    (0, 180, 0),             # 1级 - 小屋：绿色圆形
+                    (0, 140, 200),           # 2级 - 楼房：蓝色方形
+                    (200, 100, 0),           # 3级 - 大厦：橙色方形
+                ]
+                
+                color = colors[building_level]
+                
+                # 根据边的方向确定建筑位置
+                side = pos_data["side"]
+                is_vertical = side in ["left", "right"]
+                
+                # 每个建筑的大小
+                house_size = 14
+                
+                # 根据建筑等级排列
+                if is_vertical:
+                    # 垂直格子：横向排列
+                    total_width = building_level * house_size + (building_level - 1) * 3
+                    start_x = rect.centerx - total_width // 2
+                    
+                    for i in range(building_level):
+                        x = start_x + i * (house_size + 3)
+                        y = rect.centery - house_size // 2
+                        
+                        if building_level == 1:
+                            # 小屋：圆形
+                            pygame.draw.circle(surface, color, (x + house_size//2, y + house_size//2), house_size//2)
+                            pygame.draw.circle(surface, BLACK, (x + house_size//2, y + house_size//2), house_size//2, width=1)
+                        else:
+                            # 楼房/大厦：方形
+                            house_rect = pygame.Rect(x, y, house_size, house_size)
+                            pygame.draw.rect(surface, color, house_rect)
+                            pygame.draw.rect(surface, BLACK, house_rect, width=1)
                 else:
-                    # 普通建筑 - 绿色小房子
-                    house_size = 8
-                    offset_x = (i - building_level//2) * (house_size + 2)
-                    house_rect = pygame.Rect(rect.centerx + offset_x - house_size//2,
-                                             rect.bottom - house_size - 5,
-                                             house_size, house_size)
-                    pygame.draw.rect(surface, GREEN, house_rect)
-                    pygame.draw.rect(surface, BLACK, house_rect, width=1)
+                    # 水平格子：横向排列
+                    total_width = building_level * house_size + (building_level - 1) * 3
+                    start_x = rect.centerx - total_width // 2
+                    
+                    for i in range(building_level):
+                        x = start_x + i * (house_size + 3)
+                        y = rect.bottom - house_size - 8
+                        
+                        if building_level == 1:
+                            # 小屋：圆形
+                            pygame.draw.circle(surface, color, (x + house_size//2, y + house_size//2), house_size//2)
+                            pygame.draw.circle(surface, BLACK, (x + house_size//2, y + house_size//2), house_size//2, width=1)
+                        else:
+                            # 楼房/大厦：方形
+                            house_rect = pygame.Rect(x, y, house_size, house_size)
+                            pygame.draw.rect(surface, color, house_rect)
+                            pygame.draw.rect(surface, BLACK, house_rect, width=1)
+                
+                # 显示建筑等级数字
+                if building_level > 0:
+                    font = fonts.get("small", pygame.font.Font(None, 10))
+                    level_text = building_names[building_level]
+                    # 在颜色条附近显示建筑等级
+                    if is_vertical:
+                        text_y = rect.y + 15 if side == "right" else rect.y + 15
+                    else:
+                        text_y = rect.y + 15
+                    
+                    # 只在空白处显示
+                    if not district_color:
+                        Helpers.draw_text(surface, level_text, font, DARK_GRAY,
+                                         rect.centerx, text_y, center=True)
         
         # 绘制地块名称
         font = fonts.get("small", pygame.font.Font(None, 14))
@@ -560,4 +634,13 @@ class BoardManager:
         :param data: 字典数据
         """
         if "property_states" in data:
-            self.property_states = data["property_states"].copy()
+            # JSON会把整数键转换为字符串，需要转换回来
+            loaded_states = data["property_states"]
+            for key, value in loaded_states.items():
+                try:
+                    int_key = int(key)
+                    self.property_states[int_key] = value
+                except (ValueError, TypeError):
+                    # 如果已经是整数键，直接使用
+                    if isinstance(key, int):
+                        self.property_states[key] = value

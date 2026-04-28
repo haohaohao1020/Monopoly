@@ -13,32 +13,39 @@
         100
       ],
       "player_type": "human",
-      "cash": 10125,
-      "bank_deposit": 4959,
+      "cash": 1858,
+      "bank_deposit": 0,
       "loan_amount": 0,
       "loan_turns_left": 0,
-      "position": 22,
+      "position": 9,
       "is_bankrupt": false,
-      "is_in_jail": false,
-      "jail_turns_left": 0,
+      "is_in_jail": true,
+      "jail_turns_left": 2,
       "has_shield": false,
       "is_current_turn": true,
       "double_dice_count": 0,
       "has_rolled": true,
       "extra_turn": false,
       "items": {
-        "get_out_of_jail": 1,
+        "get_out_of_jail": 0,
         "remote_dice": 0,
         "roadblock": 0,
         "shield": 0,
         "double_rent": 0
       },
-      "properties": {},
+      "properties": {
+        "24": 0,
+        "34": 0,
+        "39": 0,
+        "20": 0,
+        "3": 0,
+        "1": 0
+      },
       "mortgaged_properties": {},
-      "total_rent_collected": 0,
-      "total_rent_paid": 0,
-      "total_properties_bought": 0,
-      "turns_played": 3
+      "total_rent_collected": 1180,
+      "total_rent_paid": 400,
+      "total_properties_bought": 8,
+      "turns_played": 32
     },
     {
       "player_id": 1,
@@ -49,11 +56,11 @@
         100
       ],
       "player_type": "ai_hard",
-      "cash": 16600,
+      "cash": 5550,
       "bank_deposit": 0,
       "loan_amount": 0,
       "loan_turns_left": 0,
-      "position": 10,
+      "position": 7,
       "is_bankrupt": false,
       "is_in_jail": false,
       "jail_turns_left": 0,
@@ -70,13 +77,21 @@
         "double_rent": 0
       },
       "properties": {
-        "10": 0
+        "12": 0,
+        "25": 0,
+        "30": 0,
+        "13": 0,
+        "26": 0,
+        "31": 0,
+        "5": 0,
+        "38": 0,
+        "7": 0
       },
       "mortgaged_properties": {},
-      "total_rent_collected": 0,
-      "total_rent_paid": 0,
-      "total_properties_bought": 1,
-      "turns_played": 2
+      "total_rent_collected": 400,
+      "total_rent_paid": 1180,
+      "total_properties_bought": 9,
+      "turns_played": 31
     }
   ],
   "board_manager": {
@@ -87,7 +102,7 @@
         "is_mortgaged": false
       },
       "1": {
-        "owner_id": null,
+        "owner_id": 0,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -97,7 +112,7 @@
         "is_mortgaged": false
       },
       "3": {
-        "owner_id": null,
+        "owner_id": 0,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -107,7 +122,7 @@
         "is_mortgaged": false
       },
       "5": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -117,7 +132,7 @@
         "is_mortgaged": false
       },
       "7": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -132,7 +147,7 @@
         "is_mortgaged": false
       },
       "10": {
-        "owner_id": 1,
+        "owner_id": null,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -142,12 +157,12 @@
         "is_mortgaged": false
       },
       "12": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
       "13": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -182,7 +197,7 @@
         "is_mortgaged": false
       },
       "20": {
-        "owner_id": null,
+        "owner_id": 0,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -202,17 +217,17 @@
         "is_mortgaged": false
       },
       "24": {
-        "owner_id": null,
+        "owner_id": 0,
         "building_level": 0,
         "is_mortgaged": false
       },
       "25": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
       "26": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -232,12 +247,12 @@
         "is_mortgaged": false
       },
       "30": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
       "31": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -252,7 +267,7 @@
         "is_mortgaged": false
       },
       "34": {
-        "owner_id": null,
+        "owner_id": 0,
         "building_level": 0,
         "is_mortgaged": false
       },
@@ -272,12 +287,12 @@
         "is_mortgaged": false
       },
       "38": {
-        "owner_id": null,
+        "owner_id": 1,
         "building_level": 0,
         "is_mortgaged": false
       },
       "39": {
-        "owner_id": null,
+        "owner_id": 0,
         "building_level": 0,
         "is_mortgaged": false
       }
@@ -285,39 +300,18 @@
   },
   "dice_manager": {
     "dice1_value": 3,
-    "dice2_value": 6,
+    "dice2_value": 1,
     "double_count": 0,
     "last_roll_was_double": false
   },
   "card_manager": {
     "chance_deck": [
       {
-        "id": 4,
-        "name": "工作加薪",
-        "description": "老板给你涨工资了！",
+        "id": 8,
+        "name": "拆迁补偿",
+        "description": "你的老房子拆迁获得补偿！",
         "effect": "add_money",
-        "value": 1500
-      },
-      {
-        "id": 11,
-        "name": "前进3格",
-        "description": "幸运女神眷顾你，前进3格！",
-        "effect": "move_forward",
-        "value": 3
-      },
-      {
-        "id": 6,
-        "name": "银行利息",
-        "description": "银行给你结算存款利息！",
-        "effect": "add_money",
-        "value": 1000
-      },
-      {
-        "id": 13,
-        "name": "银行错误",
-        "description": "银行多给你打了钱，不用还了！",
-        "effect": "add_money",
-        "value": 2000
+        "value": 3500
       },
       {
         "id": 10,
@@ -327,11 +321,25 @@
         "value": 37
       },
       {
-        "id": 8,
-        "name": "拆迁补偿",
-        "description": "你的老房子拆迁获得补偿！",
+        "id": 13,
+        "name": "银行错误",
+        "description": "银行多给你打了钱，不用还了！",
         "effect": "add_money",
-        "value": 3500
+        "value": 2000
+      },
+      {
+        "id": 5,
+        "name": "遗产继承",
+        "description": "远方亲戚给你留下了一笔遗产！",
+        "effect": "add_money",
+        "value": 4000
+      },
+      {
+        "id": 6,
+        "name": "银行利息",
+        "description": "银行给你结算存款利息！",
+        "effect": "add_money",
+        "value": 1000
       },
       {
         "id": 16,
@@ -340,6 +348,50 @@
         "effect": "add_money",
         "value": 1500
       },
+      {
+        "id": 1,
+        "name": "股市大涨",
+        "description": "你的股票投资获得丰厚回报！",
+        "effect": "add_money",
+        "value": 5000
+      },
+      {
+        "id": 2,
+        "name": "创业成功",
+        "description": "你的初创公司获得天使投资！",
+        "effect": "add_money",
+        "value": 3000
+      },
+      {
+        "id": 4,
+        "name": "工作加薪",
+        "description": "老板给你涨工资了！",
+        "effect": "add_money",
+        "value": 1500
+      },
+      {
+        "id": 15,
+        "name": "免费出狱",
+        "description": "获得一张免罪卡，可出狱使用！",
+        "effect": "get_out_of_jail_free",
+        "value": 1
+      },
+      {
+        "id": 12,
+        "name": "前进5格",
+        "description": "有人开车送你一程！",
+        "effect": "move_forward",
+        "value": 5
+      },
+      {
+        "id": 14,
+        "name": "生日红包",
+        "description": "今天你生日，所有玩家给你发红包！",
+        "effect": "collect_from_all",
+        "value": 500
+      }
+    ],
+    "chance_discard": [
       {
         "id": 3,
         "name": "彩票中奖",
@@ -362,85 +414,20 @@
         "value": 39
       },
       {
-        "id": 5,
-        "name": "遗产继承",
-        "description": "远方亲戚给你留下了一笔遗产！",
-        "effect": "add_money",
-        "value": 4000
-      },
-      {
-        "id": 12,
-        "name": "前进5格",
-        "description": "有人开车送你一程！",
+        "id": 11,
+        "name": "前进3格",
+        "description": "幸运女神眷顾你，前进3格！",
         "effect": "move_forward",
-        "value": 5
-      },
-      {
-        "id": 1,
-        "name": "股市大涨",
-        "description": "你的股票投资获得丰厚回报！",
-        "effect": "add_money",
-        "value": 5000
-      },
-      {
-        "id": 14,
-        "name": "生日红包",
-        "description": "今天你生日，所有玩家给你发红包！",
-        "effect": "collect_from_all",
-        "value": 500
-      }
-    ],
-    "chance_discard": [
-      {
-        "id": 15,
-        "name": "免费出狱",
-        "description": "获得一张免罪卡，可出狱使用！",
-        "effect": "get_out_of_jail_free",
-        "value": 1
-      },
-      {
-        "id": 2,
-        "name": "创业成功",
-        "description": "你的初创公司获得天使投资！",
-        "effect": "add_money",
-        "value": 3000
+        "value": 3
       }
     ],
     "fate_deck": [
-      {
-        "id": 5,
-        "name": "投资失败",
-        "description": "你的投资项目失败了！",
-        "effect": "lose_money",
-        "value": 4000
-      },
-      {
-        "id": 3,
-        "name": "交通事故",
-        "description": "你开车撞了人，需要赔偿！",
-        "effect": "lose_money",
-        "value": 2500
-      },
       {
         "id": 13,
         "name": "请客吃饭",
         "description": "你需要请所有玩家吃饭！",
         "effect": "pay_to_all",
         "value": 500
-      },
-      {
-        "id": 15,
-        "name": "罚款",
-        "description": "你违反了交通规则，被罚款！",
-        "effect": "lose_money",
-        "value": 1000
-      },
-      {
-        "id": 16,
-        "name": "信用卡还款",
-        "description": "你的信用卡账单到期了！",
-        "effect": "lose_money",
-        "value": 1500
       },
       {
         "id": 6,
@@ -450,6 +437,34 @@
         "value": 1500
       },
       {
+        "id": 15,
+        "name": "罚款",
+        "description": "你违反了交通规则，被罚款！",
+        "effect": "lose_money",
+        "value": 1000
+      },
+      {
+        "id": 4,
+        "name": "税务稽查",
+        "description": "税务局查出你漏税，需要补交！",
+        "effect": "lose_money",
+        "value": 3500
+      },
+      {
+        "id": 12,
+        "name": "支付学费",
+        "description": "你的孩子需要支付学费！",
+        "effect": "lose_money",
+        "value": 2500
+      },
+      {
+        "id": 7,
+        "name": "盗窃损失",
+        "description": "你家被盗，丢失了贵重物品！",
+        "effect": "lose_money",
+        "value": 2000
+      },
+      {
         "id": 1,
         "name": "股市暴跌",
         "description": "你的股票投资血本无归！",
@@ -457,16 +472,30 @@
         "value": 3000
       },
       {
-        "id": 10,
-        "name": "后退2格",
-        "description": "你走错路了，需要后退！",
-        "effect": "move_back",
-        "value": 2
+        "id": 16,
+        "name": "信用卡还款",
+        "description": "你的信用卡账单到期了！",
+        "effect": "lose_money",
+        "value": 1500
       },
       {
-        "id": 7,
-        "name": "盗窃损失",
-        "description": "你家被盗，丢失了贵重物品！",
+        "id": 9,
+        "name": "被警察抓捕",
+        "description": "你被怀疑参与非法活动，被捕入狱！",
+        "effect": "go_to_jail",
+        "value": 9
+      },
+      {
+        "id": 5,
+        "name": "投资失败",
+        "description": "你的投资项目失败了！",
+        "effect": "lose_money",
+        "value": 4000
+      },
+      {
+        "id": 2,
+        "name": "医疗费用",
+        "description": "你需要支付高额医疗费用！",
         "effect": "lose_money",
         "value": 2000
       },
@@ -478,18 +507,27 @@
         "value": 200
       },
       {
-        "id": 9,
-        "name": "被警察抓捕",
-        "description": "你被怀疑参与非法活动，被捕入狱！",
-        "effect": "go_to_jail",
-        "value": 9
+        "id": 11,
+        "name": "后退3格",
+        "description": "时间倒流，你回到了过去！",
+        "effect": "move_back",
+        "value": 3
+      }
+    ],
+    "fate_discard": [
+      {
+        "id": 3,
+        "name": "交通事故",
+        "description": "你开车撞了人，需要赔偿！",
+        "effect": "lose_money",
+        "value": 2500
       },
       {
-        "id": 4,
-        "name": "税务稽查",
-        "description": "税务局查出你漏税，需要补交！",
-        "effect": "lose_money",
-        "value": 3500
+        "id": 10,
+        "name": "后退2格",
+        "description": "你走错路了，需要后退！",
+        "effect": "move_back",
+        "value": 2
       },
       {
         "id": 8,
@@ -497,35 +535,13 @@
         "description": "台风袭击了你的房产！",
         "effect": "lose_money",
         "value": 3000
-      },
-      {
-        "id": 12,
-        "name": "支付学费",
-        "description": "你的孩子需要支付学费！",
-        "effect": "lose_money",
-        "value": 2500
-      },
-      {
-        "id": 11,
-        "name": "后退3格",
-        "description": "时间倒流，你回到了过去！",
-        "effect": "move_back",
-        "value": 3
-      },
-      {
-        "id": 2,
-        "name": "医疗费用",
-        "description": "你需要支付高额医疗费用！",
-        "effect": "lose_money",
-        "value": 2000
       }
-    ],
-    "fate_discard": []
+    ]
   },
   "bank_system": {
     "total_reserve": 1000000,
     "loans": {},
-    "total_taxes_collected": 0
+    "total_taxes_collected": 9000
   },
   "item_manager": {
     "active_effects": {}

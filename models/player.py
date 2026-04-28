@@ -598,8 +598,26 @@ class Player:
         player.has_rolled = data["has_rolled"]
         player.extra_turn = data["extra_turn"]
         player.items = data["items"]
-        player.properties = data["properties"]
-        player.mortgaged_properties = data["mortgaged_properties"]
+        
+        # JSON会把整数键转换为字符串，需要转换回来
+        player.properties = {}
+        for key, value in data.get("properties", {}).items():
+            try:
+                int_key = int(key)
+                player.properties[int_key] = value
+            except (ValueError, TypeError):
+                if isinstance(key, int):
+                    player.properties[key] = value
+        
+        player.mortgaged_properties = {}
+        for key, value in data.get("mortgaged_properties", {}).items():
+            try:
+                int_key = int(key)
+                player.mortgaged_properties[int_key] = value
+            except (ValueError, TypeError):
+                if isinstance(key, int):
+                    player.mortgaged_properties[key] = value
+        
         player.total_rent_collected = data["total_rent_collected"]
         player.total_rent_paid = data["total_rent_paid"]
         player.total_properties_bought = data["total_properties_bought"]

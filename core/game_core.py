@@ -79,9 +79,11 @@ class GameCore:
         # 移动动画数据
         self.move_animation_data: Dict[str, Any] = {}
         
-        # 存档目录
-        self.save_dir = os.path.join(os.path.dirname(__file__), "..", SAVE_DIR)
+        # 存档目录 - 使用绝对路径
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.save_dir = os.path.join(base_dir, SAVE_DIR)
         os.makedirs(self.save_dir, exist_ok=True)
+        print(f"存档目录: {self.save_dir}")
     
     def _setup_ui_buttons(self) -> None:
         """设置UI按钮回调"""
@@ -877,6 +879,16 @@ class GameCore:
         
         # 点击卡牌确认
         if event.type == pygame.MOUSEBUTTONDOWN:
+            # 购买面板点击
+            if self.current_phase == GamePhase.BUYING:
+                click_result = self.ui_manager.check_buy_button_click(event.pos)
+                if click_result == "buy":
+                    self.confirm_buy_property(True)
+                    return True
+                elif click_result == "no_buy":
+                    self.confirm_buy_property(False)
+                    return True
+            
             if self.current_phase == GamePhase.CARD_DISPLAY:
                 if self.card_manager.is_card_clicked(
                     event.pos, self.screen_width, self.screen_height
@@ -944,10 +956,26 @@ class GameCore:
             self.ui_manager.draw_main_menu(surface)
         
         elif self.ui_manager.current_state == UIState.GAMEPLAY:
+            # 准备购买数据（如果在购买阶段）
+            buy_property_data = None
+            if self.current_phase == GamePhase.BUYING and self.current_event_data:
+                player = self.current_event_data.get("player")
+                property_data = self.current_event_data.get("property_data", {})
+                
+                if player and property_data:
+                    buy_property_data = {
+                        "name": property_data.get("name", "未知"),
+                        "price": property_data.get("price", 0),
+                        "district": property_data.get("district", ""),
+                        "player_cash": player.cash,
+                        "player_bank": player.bank_deposit,
+                    }
+            
             self.ui_manager.draw_gameplay(
                 surface, self.players, self.board_manager,
                 self.dice_manager, self.card_manager,
-                self.current_player_idx, self.turn_number
+                self.current_player_idx, self.turn_number,
+                buy_property_data
             )
         
         elif self.ui_manager.current_state == UIState.PAUSE:
@@ -955,7 +983,8 @@ class GameCore:
             self.ui_manager.draw_gameplay(
                 surface, self.players, self.board_manager,
                 self.dice_manager, self.card_manager,
-                self.current_player_idx, self.turn_number
+                self.current_player_idx, self.turn_number,
+                None
             )
             # 再绘制暂停界面
             self.ui_manager.draw_pause(surface)
