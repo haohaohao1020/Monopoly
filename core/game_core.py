@@ -1561,6 +1561,7 @@ class GameCore:
                 surface, self.players, self.board_manager,
                 self.dice_manager, self.card_manager,
                 self.current_player_idx, self.turn_number,
+                self.weather_manager, self.event_manager,
                 buy_property_data, upgrade_property_data
             )
             
@@ -1576,6 +1577,7 @@ class GameCore:
                 surface, self.players, self.board_manager,
                 self.dice_manager, self.card_manager,
                 self.current_player_idx, self.turn_number,
+                self.weather_manager, self.event_manager,
                 None
             )
             # 再绘制暂停界面

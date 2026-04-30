@@ -1010,11 +1010,11 @@ class UIManager:
             current_x += weather_width + 15
         
         # ===== 2. 绘制事件状态（节日等）=====
-        if event_manager and event_manager.is_active():
+        if event_manager and event_manager.has_active_event():
             event_config = event_manager.get_event_config()
             event_name = event_config.get("name", "未知事件")
             event_icon = event_config.get("icon", "🎪")
-            event_remaining = event_manager.get_remaining_turns()
+            event_remaining = event_manager.get_event_remaining_turns()
             
             # 事件状态框
             event_width = 160
@@ -1069,7 +1069,7 @@ class UIManager:
                         cost_text = f"购地费×{cost_mult}"
                         effect_lines.append(cost_text)
             
-            if event_manager and event_manager.is_active():
+            if event_manager and event_manager.has_active_event():
                 event_effects = event_manager.get_event_effects()
                 rent_mult = event_effects.get("rent_multiplier", 1.0)
                 item_discount = event_effects.get("item_discount", 1.0)
