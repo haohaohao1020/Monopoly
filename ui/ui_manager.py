@@ -960,7 +960,7 @@ class UIManager:
             return
         
         # 状态栏高度
-        status_bar_height = 50
+        status_bar_height = STATUS_BAR_HEIGHT
         status_bar_rect = pygame.Rect(0, 0, self.screen_width, status_bar_height)
         
         # 绘制状态栏背景
