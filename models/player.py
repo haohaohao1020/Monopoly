@@ -218,14 +218,18 @@ class Player:
     
     # ==================== 地产操作 ====================
     
-    def buy_property(self, property_id: int) -> bool:
+    def buy_property(self, property_id: int, price: Optional[int] = None) -> bool:
         """
         购买地产
         :param property_id: 地块ID
+        :param price: 购买价格（可选，如果未提供则使用默认价格）
         :return: 是否购买成功
         """
         property_data = BOARD_DATA[property_id]
-        price = property_data.get("price", 0)
+        
+        # 如果没有传入价格，使用默认价格
+        if price is None:
+            price = property_data.get("price", 0)
         
         if price <= 0:
             return False
@@ -245,10 +249,11 @@ class Player:
         self.total_properties_bought += 1
         return True
     
-    def upgrade_property(self, property_id: int) -> bool:
+    def upgrade_property(self, property_id: int, upgrade_cost: Optional[int] = None) -> bool:
         """
         升级地产建筑
         :param property_id: 地块ID
+        :param upgrade_cost: 升级费用（可选，如果未提供则使用默认计算）
         :return: 是否升级成功
         """
         if property_id not in self.properties:
@@ -259,8 +264,11 @@ class Player:
             return False  # 已达最高等级
         
         property_data = BOARD_DATA[property_id]
-        base_price = property_data.get("price", 0)
-        upgrade_cost = int(base_price * BUILDING_COST_MULTIPLIER[current_level + 1])
+        
+        # 如果没有传入升级费用，使用默认计算
+        if upgrade_cost is None:
+            base_price = property_data.get("price", 0)
+            upgrade_cost = int(base_price * BUILDING_COST_MULTIPLIER[current_level + 1])
         
         if not self.subtract_cash(upgrade_cost):
             # 尝试从银行取款

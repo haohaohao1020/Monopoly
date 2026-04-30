@@ -585,7 +585,8 @@ class GameCore:
         if player.is_ai():
             # AI决策
             if self.ai_controller.decide_buy_property(player, position):
-                if player.buy_property(position):
+                # 传递调整后的价格给 buy_property 方法
+                if player.buy_property(position, price):
                     self.board_manager.set_owner(position, player.player_id)
                     self._add_message(f"{player.name} 购买了 {name}，花费 ¥{price}", GREEN)
                 else:
@@ -614,10 +615,12 @@ class GameCore:
             return
         
         name = property_data.get("name", "")
-        price = property_data.get("price", 0)
+        # 从 current_event_data 获取调整后的价格（包含天气影响）
+        price = self.current_event_data.get("price", 0)
         
         if buy:
-            if player.buy_property(position):
+            # 传递调整后的价格给 buy_property 方法
+            if player.buy_property(position, price):
                 self.board_manager.set_owner(position, player.player_id)
                 self._add_message(f"{player.name} 购买了 {name}，花费 ¥{price}", GREEN)
             else:
@@ -669,7 +672,8 @@ class GameCore:
         if player.is_ai():
             # AI决策
             if self.ai_controller.decide_upgrade_property(player, position):
-                if player.upgrade_property(position):
+                # 传递调整后的升级费用给 upgrade_property 方法
+                if player.upgrade_property(position, upgrade_cost):
                     new_level = player.properties.get(position, 0)
                     self.board_manager.set_building_level(position, new_level)
                     self._add_message(f"{player.name} 在 {name} 建造了{next_building_name}，花费 ¥{upgrade_cost}", GREEN)
@@ -714,7 +718,8 @@ class GameCore:
         name = property_data.get("name", "")
         
         if upgrade:
-            if player.upgrade_property(position):
+            # 传递调整后的升级费用给 upgrade_property 方法
+            if player.upgrade_property(position, upgrade_cost):
                 new_level = player.properties.get(position, 0)
                 self.board_manager.set_building_level(position, new_level)
                 self._add_message(f"{player.name} 在 {name} 建造了{next_building_name}，花费 ¥{upgrade_cost}", GREEN)
