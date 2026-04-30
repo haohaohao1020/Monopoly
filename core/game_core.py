@@ -225,16 +225,6 @@ class GameCore:
     
     def _start_turn(self) -> None:
         """开始当前玩家的回合"""
-        if self.current_player_idx >= len(self.players):
-            self.current_player_idx = 0
-            self.turn_number += 1
-            
-            # 更新股票价格（每回合结束后更新）
-            self._update_stock_prices()
-            
-            # 新回合开始时检查事件触发
-            self._check_event_trigger()
-        
         current_player = self.players[self.current_player_idx]
         
         # 跳过破产玩家
@@ -328,8 +318,17 @@ class GameCore:
         # 检查天气变化（在回合结束时）
         self._check_weather_change()
         
+        # 检查是否是最后一个玩家，如果是，更新股票价格和事件
+        is_last_player = (self.current_player_idx == len(self.players) - 1)
+        
         # 切换到下一个玩家
         self.current_player_idx = (self.current_player_idx + 1) % len(self.players)
+        
+        # 如果是最后一个玩家，一轮结束，更新股票价格
+        if is_last_player:
+            self.turn_number += 1
+            self._update_stock_prices()
+            self._check_event_trigger()
         
         # 检查胜利条件
         if self._check_victory():
@@ -1413,31 +1412,34 @@ class GameCore:
         if result is None:
             return
         
-        if result.get("action") == "close":
+        action = result.get("action")
+        
+        if action == "close":
             self._close_stock_market()
             return
         
-        if result.get("action") == "buy":
-            stock_id = result.get("stock_id")
-            quantity = result.get("quantity", 1)
-            player = self.players[self.current_player_idx]
-            
-            success, message, cost = self.stock_market.buy_stock(player, stock_id, quantity)
-            self._add_message(message, GREEN if success else RED)
-            
-            if success:
-                self.ui_manager.init_stock_market_ui(player, self.stock_market)
+        if action in ["toggle_view", "select", "start_buy", "start_sell", "adjust_quantity", "cancel_trade"]:
+            return
         
-        elif result.get("action") == "sell":
+        if action == "confirm_trade":
+            mode = result.get("mode")
             stock_id = result.get("stock_id")
             quantity = result.get("quantity", 1)
             player = self.players[self.current_player_idx]
             
-            success, message, income = self.stock_market.sell_stock(player, stock_id, quantity)
-            self._add_message(message, GREEN if success else RED)
+            if mode == "buy":
+                success, message, cost = self.stock_market.buy_stock(player, stock_id, quantity)
+                self._add_message(message, GREEN if success else RED)
+                
+                if success:
+                    self.ui_manager.init_stock_market_ui(player, self.stock_market)
             
-            if success:
-                self.ui_manager.init_stock_market_ui(player, self.stock_market)
+            elif mode == "sell":
+                success, message, income = self.stock_market.sell_stock(player, stock_id, quantity)
+                self._add_message(message, GREEN if success else RED)
+                
+                if success:
+                    self.ui_manager.init_stock_market_ui(player, self.stock_market)
     
     def _save_game_action(self) -> None:
         """保存游戏动作"""

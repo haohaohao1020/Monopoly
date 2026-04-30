@@ -1247,7 +1247,7 @@ class UIManager:
             pygame.draw.circle(surface, (255, 200, 50), (col1_x + icon_size, content_y + 4), icon_size)
             pygame.draw.circle(surface, (200, 150, 0), (col1_x + icon_size, content_y + 4), icon_size, width=1)
             
-            cash_text = f"{player.cash:,}"
+            cash_text = f"现:{player.cash:,}"
             Helpers.draw_text(surface, cash_text, self.fonts["small"], cash_color, 
                              col1_x + icon_size * 2 + 4, content_y)
             
@@ -1260,7 +1260,7 @@ class UIManager:
             pygame.draw.rect(surface, (50, 80, 150), 
                            (col2_x + 4, content_y + 5, 4, icon_size - 2))
             
-            bank_text = f"{player.bank_deposit:,}"
+            bank_text = f"存:{player.bank_deposit:,}"
             Helpers.draw_text(surface, bank_text, self.fonts["small"], (0, 100, 200), 
                              col2_x + icon_size * 2 + 6, content_y)
             
@@ -1272,27 +1272,40 @@ class UIManager:
             pygame.draw.circle(surface, (255, 140, 0), (col1_x + icon_size, content_y + 4), icon_size + 1)
             pygame.draw.circle(surface, (200, 100, 0), (col1_x + icon_size, content_y + 4), icon_size + 1, width=1)
             
-            assets_text = f"{total_assets:,}"
+            assets_text = f"资产:{total_assets:,}"
             Helpers.draw_text(surface, assets_text, self.fonts["small"], (200, 100, 0),
                              col1_x + icon_size * 2 + 4, content_y)
             
-            # 贷款信息
-            if player.loan_amount > 0:
-                loan_text = f"贷{player.loan_amount:,}"
-                Helpers.draw_text(surface, loan_text, self.fonts["small"], RED,
-                                 col2_x, content_y)
+            # 贷款信息 - 始终显示
+            loan_text = f"贷:{player.loan_amount:,}"
+            Helpers.draw_text(surface, loan_text, self.fonts["small"], RED if player.loan_amount > 0 else GRAY,
+                             col2_x, content_y)
             
             content_y += 18
             
-            # 股票信息
+            # 股票信息 - 显示市值而不只是数量
             stocks_count = len(player.stocks) if hasattr(player, 'stocks') else 0
-            if stocks_count > 0:
+            if stocks_count > 0 and hasattr(self, 'stock_market') and self.stock_market:
+                try:
+                    stock_value = self.stock_market.get_player_portfolio_value(player)
+                except:
+                    stock_value = 0
+                
                 # 绘制股票图标
                 pygame.draw.line(surface, GREEN, (col1_x, content_y + 2), (col1_x + 5, content_y - 2), 2)
                 pygame.draw.line(surface, GREEN, (col1_x + 5, content_y - 2), (col1_x + 10, content_y + 4), 2)
                 pygame.draw.line(surface, GREEN, (col1_x + 10, content_y + 4), (col1_x + 14, content_y), 2)
                 
-                stocks_text = f"股{stocks_count}支"
+                stocks_text = f"股值:{stock_value:,}"
+                Helpers.draw_text(surface, stocks_text, self.fonts["small"], (0, 150, 0),
+                                 col1_x + 18, content_y)
+            elif stocks_count > 0:
+                # 没有stock_market时只显示数量
+                pygame.draw.line(surface, GREEN, (col1_x, content_y + 2), (col1_x + 5, content_y - 2), 2)
+                pygame.draw.line(surface, GREEN, (col1_x + 5, content_y - 2), (col1_x + 10, content_y + 4), 2)
+                pygame.draw.line(surface, GREEN, (col1_x + 10, content_y + 4), (col1_x + 14, content_y), 2)
+                
+                stocks_text = f"股:{stocks_count}支"
                 Helpers.draw_text(surface, stocks_text, self.fonts["small"], (0, 150, 0),
                                  col1_x + 18, content_y)
             else:
@@ -1313,7 +1326,7 @@ class UIManager:
                 house_wall = pygame.Rect(col1_x + 1, house_icon_y + 5, 10, 7)
                 pygame.draw.rect(surface, (200, 160, 100), house_wall)
                 
-                prop_text = f"{prop_count}处"
+                prop_text = f"地产:{prop_count}处"
                 if mort_count > 0:
                     prop_text += f"(抵{mort_count})"
                 Helpers.draw_text(surface, prop_text, self.fonts["small"], (80, 80, 80),
@@ -2213,7 +2226,7 @@ class UIManager:
             "selected_stock_id": None,
             "action_mode": None,
             "trade_quantity": 1,
-            "show_portfolio": True,
+            "show_portfolio": False,
         }
         
         self.stock_click_areas = []
