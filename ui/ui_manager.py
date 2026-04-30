@@ -2741,23 +2741,34 @@ class UIManager:
                             self.stock_market_data["action_mode"] = None
                             return {"action": "cancel_trade"}
         
+        button_area = None
+        select_area = None
+        
         for area in self.stock_click_areas:
             if area["rect"].collidepoint(mouse_pos):
-                stock_id = area["stock_id"]
-                area_type = area["type"]
-                
-                if area_type == "select":
-                    self.stock_market_data["selected_stock_id"] = stock_id
-                    return {"action": "select", "stock_id": stock_id}
-                elif area_type == "buy":
-                    self.stock_market_data["selected_stock_id"] = stock_id
-                    self.stock_market_data["action_mode"] = "buy"
-                    self.stock_market_data["trade_quantity"] = 1
-                    return {"action": "start_buy", "stock_id": stock_id}
-                elif area_type == "sell":
-                    self.stock_market_data["selected_stock_id"] = stock_id
-                    self.stock_market_data["action_mode"] = "sell"
-                    self.stock_market_data["trade_quantity"] = 1
-                    return {"action": "start_sell", "stock_id": stock_id}
+                if area["type"] in ["buy", "sell"]:
+                    button_area = area
+                elif area["type"] == "select":
+                    select_area = area
+        
+        if button_area:
+            stock_id = button_area["stock_id"]
+            area_type = button_area["type"]
+            
+            if area_type == "buy":
+                self.stock_market_data["selected_stock_id"] = stock_id
+                self.stock_market_data["action_mode"] = "buy"
+                self.stock_market_data["trade_quantity"] = 1
+                return {"action": "start_buy", "stock_id": stock_id}
+            elif area_type == "sell":
+                self.stock_market_data["selected_stock_id"] = stock_id
+                self.stock_market_data["action_mode"] = "sell"
+                self.stock_market_data["trade_quantity"] = 1
+                return {"action": "start_sell", "stock_id": stock_id}
+        
+        if select_area:
+            stock_id = select_area["stock_id"]
+            self.stock_market_data["selected_stock_id"] = stock_id
+            return {"action": "select", "stock_id": stock_id}
         
         return None

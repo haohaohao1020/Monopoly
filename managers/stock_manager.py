@@ -246,10 +246,23 @@ class StockMarket:
         if not hasattr(player, 'stocks'):
             player.stocks = {}
         
-        if player.cash < total_cost:
-            return (False, f"现金不足，需要 ¥{total_cost}，当前现金 ¥{player.cash}", 0)
+        if not hasattr(player, 'bank_deposit'):
+            player.bank_deposit = 0
         
-        player.cash -= total_cost
+        total_money = player.cash + player.bank_deposit
+        if total_money < total_cost:
+            return (False, f"资金不足，需要 ¥{total_cost}，当前总资金 ¥{total_money}", 0)
+        
+        from_cash = min(player.cash, total_cost)
+        from_deposit = total_cost - from_cash
+        
+        player.cash -= from_cash
+        if from_deposit > 0:
+            player.bank_deposit -= from_deposit
+        
+        payment_desc = f"现金¥{from_cash}"
+        if from_deposit > 0:
+            payment_desc += f" + 存款¥{from_deposit}"
         
         if stock_id not in player.stocks:
             player.stocks[stock_id] = {
@@ -280,7 +293,7 @@ class StockMarket:
             "total_cost": total_cost,
         })
         
-        return (True, f"成功购买 {stock['name']} x{quantity}，花费 ¥{total_cost}", total_cost)
+        return (True, f"成功购买 {stock['name']} x{quantity}，花费 ¥{total_cost}（{payment_desc}）", total_cost)
     
     def sell_stock(self, player, stock_id: str, quantity: int) -> Tuple[bool, str, int]:
         """
