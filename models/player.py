@@ -73,6 +73,12 @@ class Player:
         # 抵押的地产（key: 地块id, value: 抵押金额）
         self.mortgaged_properties: Dict[int, int] = {}
         
+        # 股票持仓
+        self.stocks: Dict[str, Dict[str, Any]] = {}  # {stock_id: {"quantity": int, "avg_cost_price": int}}
+        
+        # 利息计数器（用于固定间隔发放存款利息）
+        self.deposit_interest_counter: int = 0
+        
         # 统计数据
         self.total_rent_collected = 0    # 累计收取的过路费
         self.total_rent_paid = 0          # 累计支付的过路费
@@ -541,6 +547,7 @@ class Player:
             "jail_turns": self.jail_turns_left,
             "properties_count": len(self.properties),
             "mortgaged_count": len(self.mortgaged_properties),
+            "stocks_count": len(self.stocks),
             "total_assets": self.get_total_assets(),
             "is_current_turn": self.is_current_turn,
         }
@@ -571,6 +578,8 @@ class Player:
             "items": self.items.copy(),
             "properties": self.properties.copy(),
             "mortgaged_properties": self.mortgaged_properties.copy(),
+            "stocks": self.stocks.copy(),
+            "deposit_interest_counter": self.deposit_interest_counter,
             "total_rent_collected": self.total_rent_collected,
             "total_rent_paid": self.total_rent_paid,
             "total_properties_bought": self.total_properties_bought,
@@ -630,5 +639,15 @@ class Player:
         player.total_rent_paid = data["total_rent_paid"]
         player.total_properties_bought = data["total_properties_bought"]
         player.turns_played = data["turns_played"]
+        
+        if "stocks" in data:
+            player.stocks = data["stocks"].copy()
+        else:
+            player.stocks = {}
+        
+        if "deposit_interest_counter" in data:
+            player.deposit_interest_counter = data["deposit_interest_counter"]
+        else:
+            player.deposit_interest_counter = 0
         
         return player

@@ -22,6 +22,7 @@ class UIState(Enum):
     PAUSE = "pause"
     VICTORY = "victory"
     BANKRUPTCY = "bankruptcy"
+    STOCK_MARKET = "stock_market"
 
 
 class Button:
@@ -123,6 +124,15 @@ class UIManager:
             "gameplay": [],
             "pause": [],
             "victory": [],
+            "stock_market": [],
+        }
+        
+        # 股市界面数据
+        self.stock_market_data: Dict[str, Any] = {
+            "selected_stock_id": None,
+            "action_mode": None,
+            "trade_quantity": 0,
+            "show_portfolio": True,
         }
         
         # 字体
@@ -503,10 +513,8 @@ class UIManager:
         x = self.button_area_x
         y = self.button_area_y
         
-        # 调整按钮区域以适应更多按钮
-        self.button_rows = 6
+        self.button_rows = 7
         
-        # 掷骰子按钮
         self.buttons["gameplay"].append(Button(
             x, y, self.button_width, self.button_height,
             "掷骰子",
@@ -514,7 +522,6 @@ class UIManager:
             text_color=WHITE
         ))
         
-        # 结束回合按钮
         self.buttons["gameplay"].append(Button(
             x, y + self.button_height + self.button_spacing,
             self.button_width, self.button_height,
@@ -523,7 +530,6 @@ class UIManager:
             text_color=WHITE
         ))
         
-        # 交易按钮
         self.buttons["gameplay"].append(Button(
             x, y + (self.button_height + self.button_spacing) * 2,
             self.button_width, self.button_height,
@@ -532,45 +538,48 @@ class UIManager:
             text_color=WHITE
         ))
         
-        # 存款按钮
         self.buttons["gameplay"].append(Button(
             x, y + (self.button_height + self.button_spacing) * 3,
+            self.button_width, self.button_height,
+            "股市",
+            bg_color=(100, 149, 237),
+            text_color=WHITE
+        ))
+        
+        self.buttons["gameplay"].append(Button(
+            x, y + (self.button_height + self.button_spacing) * 4,
             self.button_width // 2 - 5, self.button_height,
             "存款",
             bg_color=BLUE,
             text_color=WHITE
         ))
         
-        # 取款按钮
         self.buttons["gameplay"].append(Button(
-            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 3,
+            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 4,
             self.button_width // 2 - 5, self.button_height,
             "取款",
             bg_color=CYAN,
             text_color=BLACK
         ))
         
-        # 道具按钮
         self.buttons["gameplay"].append(Button(
-            x, y + (self.button_height + self.button_spacing) * 4,
+            x, y + (self.button_height + self.button_spacing) * 5,
             self.button_width, self.button_height,
             "道具背包",
             bg_color=PURPLE,
             text_color=WHITE
         ))
         
-        # 保存按钮
         self.buttons["gameplay"].append(Button(
-            x, y + (self.button_height + self.button_spacing) * 5,
+            x, y + (self.button_height + self.button_spacing) * 6,
             self.button_width // 2 - 5, self.button_height,
             "保存",
             bg_color=GOLD,
             text_color=BLACK
         ))
         
-        # 暂停按钮
         self.buttons["gameplay"].append(Button(
-            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 5,
+            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 6,
             self.button_width // 2 - 5, self.button_height,
             "暂停",
             bg_color=GRAY,
@@ -1267,33 +1276,52 @@ class UIManager:
             Helpers.draw_text(surface, assets_text, self.fonts["small"], (200, 100, 0),
                              col1_x + icon_size * 2 + 4, content_y)
             
+            # 贷款信息
+            if player.loan_amount > 0:
+                loan_text = f"贷{player.loan_amount:,}"
+                Helpers.draw_text(surface, loan_text, self.fonts["small"], RED,
+                                 col2_x, content_y)
+            
             content_y += 18
             
-            # 地产数量 - 带房子图标
-            prop_count = len(player.properties)
-            mort_count = len(player.mortgaged_properties)
-            
-            # 绘制房子图标
-            house_icon_y = content_y + 2
-            # 屋顶
-            house_roof = [
-                (col1_x, house_icon_y + 5),
-                (col1_x + 6, house_icon_y),
-                (col1_x + 12, house_icon_y + 5)
-            ]
-            pygame.draw.polygon(surface, (180, 120, 60), house_roof)
-            # 墙
-            house_wall = pygame.Rect(col1_x + 1, house_icon_y + 5, 10, 7)
-            pygame.draw.rect(surface, (200, 160, 100), house_wall)
-            
-            prop_text = f"{prop_count}处"
-            if mort_count > 0:
-                prop_text += f"(抵{mort_count})"
-            Helpers.draw_text(surface, prop_text, self.fonts["small"], (80, 80, 80),
-                             col1_x + 16, content_y)
+            # 股票信息
+            stocks_count = len(player.stocks) if hasattr(player, 'stocks') else 0
+            if stocks_count > 0:
+                # 绘制股票图标
+                pygame.draw.line(surface, GREEN, (col1_x, content_y + 2), (col1_x + 5, content_y - 2), 2)
+                pygame.draw.line(surface, GREEN, (col1_x + 5, content_y - 2), (col1_x + 10, content_y + 4), 2)
+                pygame.draw.line(surface, GREEN, (col1_x + 10, content_y + 4), (col1_x + 14, content_y), 2)
+                
+                stocks_text = f"股{stocks_count}支"
+                Helpers.draw_text(surface, stocks_text, self.fonts["small"], (0, 150, 0),
+                                 col1_x + 18, content_y)
+            else:
+                # 地产数量 - 带房子图标
+                prop_count = len(player.properties)
+                mort_count = len(player.mortgaged_properties)
+                
+                # 绘制房子图标
+                house_icon_y = content_y + 2
+                # 屋顶
+                house_roof = [
+                    (col1_x, house_icon_y + 5),
+                    (col1_x + 6, house_icon_y),
+                    (col1_x + 12, house_icon_y + 5)
+                ]
+                pygame.draw.polygon(surface, (180, 120, 60), house_roof)
+                # 墙
+                house_wall = pygame.Rect(col1_x + 1, house_icon_y + 5, 10, 7)
+                pygame.draw.rect(surface, (200, 160, 100), house_wall)
+                
+                prop_text = f"{prop_count}处"
+                if mort_count > 0:
+                    prop_text += f"(抵{mort_count})"
+                Helpers.draw_text(surface, prop_text, self.fonts["small"], (80, 80, 80),
+                                 col1_x + 16, content_y)
             
             # 显示建筑等级预览（如果有地产）
-            if prop_count > 0:
+            prop_count = len(player.properties)
+            if prop_count > 0 and stocks_count == 0:
                 # 统计建筑数量
                 building_counts = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}
                 for prop_id, level in player.properties.items():
@@ -2169,3 +2197,554 @@ class UIManager:
             if button.text == button_text:
                 button.enabled = enabled
                 break
+    
+    # ==================== 股市界面 ====================
+    
+    def init_stock_market_ui(self, player, stock_market) -> None:
+        """
+        初始化股市界面
+        :param player: 当前玩家
+        :param stock_market: 股市管理器
+        """
+        self.stock_market_player = player
+        self.stock_market = stock_market
+        
+        self.stock_market_data = {
+            "selected_stock_id": None,
+            "action_mode": None,
+            "trade_quantity": 1,
+            "show_portfolio": True,
+        }
+        
+        self.stock_click_areas = []
+        self.stock_action_buttons = []
+    
+    def draw_stock_market(self, surface: pygame.Surface) -> None:
+        """
+        绘制股市界面
+        :param surface: 绘制目标表面
+        """
+        surface.fill((245, 247, 250))
+        
+        panel_width = 1200
+        panel_height = 800
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (250, 252, 255), panel_rect, 15)
+        pygame.draw.rect(surface, (80, 100, 150), panel_rect, width=3, border_radius=15)
+        
+        title_y = panel_y + 25
+        Helpers.draw_text(surface, "📈 股票市场", self.fonts["large"], (50, 80, 120),
+                         panel_x + panel_width // 2, title_y, center=True)
+        
+        player = self.stock_market_player
+        if player:
+            info_y = panel_y + 65
+            cash_text = f"现金: ¥{player.cash:,}"
+            bank_text = f"存款: ¥{player.bank_deposit:,}"
+            loan_text = f"贷款: ¥{player.loan_amount:,}"
+            
+            portfolio_value = self.stock_market.get_player_portfolio_value(player)
+            stock_text = f"股票市值: ¥{portfolio_value:,}"
+            
+            total_assets = player.get_total_assets()
+            assets_text = f"总资产: ¥{total_assets:,}"
+            
+            info_x_start = panel_x + 50
+            info_spacing = 180
+            
+            Helpers.draw_text(surface, cash_text, self.fonts["small"], (0, 150, 0),
+                             info_x_start, info_y)
+            Helpers.draw_text(surface, bank_text, self.fonts["small"], (0, 100, 200),
+                             info_x_start + info_spacing, info_y)
+            Helpers.draw_text(surface, loan_text, self.fonts["small"], (200, 50, 50),
+                             info_x_start + info_spacing * 2, info_y)
+            Helpers.draw_text(surface, stock_text, self.fonts["small"], (100, 100, 200),
+                             info_x_start + info_spacing * 3, info_y)
+            Helpers.draw_text(surface, assets_text, self.fonts["small"], (200, 100, 0),
+                             info_x_start + info_spacing * 4, info_y)
+        
+        mid_y = panel_y + 100
+        pygame.draw.line(surface, (180, 180, 200),
+                        (panel_x + 30, mid_y), (panel_x + panel_width - 30, mid_y), 2)
+        
+        left_width = 700
+        left_x = panel_x + 30
+        left_y = mid_y + 20
+        
+        right_x = left_x + left_width + 30
+        right_width = panel_width - left_width - 90
+        
+        portfolio_toggle_rect = pygame.Rect(right_x, left_y, 120, 30)
+        if self.stock_market_data["show_portfolio"]:
+            pygame.draw.rect(surface, (100, 149, 237), portfolio_toggle_rect, border_radius=5)
+            Helpers.draw_text(surface, "持仓", self.fonts["small"], WHITE,
+                             portfolio_toggle_rect.centerx, portfolio_toggle_rect.centery, center=True)
+        else:
+            pygame.draw.rect(surface, (200, 200, 200), portfolio_toggle_rect, border_radius=5)
+            Helpers.draw_text(surface, "行情", self.fonts["small"], BLACK,
+                             portfolio_toggle_rect.centerx, portfolio_toggle_rect.centery, center=True)
+        
+        self.stock_toggle_button = portfolio_toggle_rect
+        
+        if self.stock_market_data["show_portfolio"]:
+            self._draw_portfolio_panel(surface, left_x, left_y, left_width, panel_height - mid_y - 50)
+        else:
+            self._draw_market_panel(surface, left_x, left_y, left_width, panel_height - mid_y - 50)
+        
+        self._draw_stock_detail_panel(surface, right_x, left_y + 40, right_width, 400)
+        
+        close_rect = pygame.Rect(
+            panel_x + panel_width - 140,
+            panel_y + panel_height - 55,
+            120,
+            35
+        )
+        pygame.draw.rect(surface, (200, 80, 80), close_rect, border_radius=8)
+        pygame.draw.rect(surface, (150, 50, 50), close_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "关闭 [ESC]", self.fonts["small"], WHITE,
+                         close_rect.centerx, close_rect.centery, center=True)
+        
+        self.stock_close_button = close_rect
+    
+    def _draw_market_panel(self, surface: pygame.Surface, x: int, y: int, 
+                            width: int, height: int) -> None:
+        """
+        绘制市场行情面板
+        :param surface: 绘制目标表面
+        :param x: X坐标
+        :param y: Y坐标
+        :param width: 宽度
+        :param height: 高度
+        """
+        panel_rect = pygame.Rect(x, y, width, height)
+        pygame.draw.rect(surface, (255, 255, 255), panel_rect, border_radius=8)
+        pygame.draw.rect(surface, (200, 200, 220), panel_rect, width=2, border_radius=8)
+        
+        Helpers.draw_text(surface, "市场行情", self.fonts["medium"], (50, 80, 120),
+                         x + width // 2, y + 15, center=True)
+        
+        header_y = y + 50
+        col_xs = [x + 30, x + 150, x + 280, x + 400, x + 500, x + 600]
+        headers = ["图标", "名称", "价格", "涨跌幅", "风险", "操作"]
+        
+        for i, header in enumerate(headers):
+            Helpers.draw_text(surface, header, self.fonts["small"], DARK_GRAY,
+                             col_xs[i], header_y)
+        
+        self.stock_click_areas = []
+        
+        stocks = self.stock_market.get_all_stocks()
+        row_height = 35
+        start_y = header_y + 25
+        
+        for i, stock in enumerate(stocks):
+            row_y = start_y + i * row_height
+            if row_y + row_height > y + height - 10:
+                break
+            
+            is_selected = self.stock_market_data["selected_stock_id"] == stock["id"]
+            
+            row_rect = pygame.Rect(x + 5, row_y - 5, width - 10, row_height)
+            
+            if is_selected:
+                pygame.draw.rect(surface, (220, 240, 255), row_rect, border_radius=5)
+                pygame.draw.rect(surface, (100, 149, 237), row_rect, width=2, border_radius=5)
+            
+            sector_color = STOCK_SECTOR_COLORS.get(stock["sector"], GRAY)
+            icon_text = stock["icon"]
+            Helpers.draw_text(surface, icon_text, self.fonts["medium"], sector_color,
+                             col_xs[0] + 10, row_y)
+            
+            name_text = stock["name"]
+            Helpers.draw_text(surface, name_text, self.fonts["small"], BLACK,
+                             col_xs[1], row_y)
+            
+            price_text = f"¥{stock['current_price']:,}"
+            Helpers.draw_text(surface, price_text, self.fonts["small"], BLACK,
+                             col_xs[2], row_y)
+            
+            change_pct = stock["change_percent"] * 100
+            if stock["trend"].value == "up":
+                change_text = f"+{change_pct:.1f}%"
+                change_color = GREEN
+            elif stock["trend"].value == "down":
+                change_text = f"{change_pct:.1f}%"
+                change_color = RED
+            else:
+                change_text = "0.0%"
+                change_color = DARK_GRAY
+            
+            Helpers.draw_text(surface, change_text, self.fonts["small"], change_color,
+                             col_xs[3], row_y)
+            
+            risk_color = STOCK_RISK_COLORS.get(stock["risk_level"], GRAY)
+            risk_text = stock["risk_level"]
+            if risk_text == "low":
+                risk_text = "低"
+            elif risk_text == "medium":
+                risk_text = "中"
+            elif risk_text == "high":
+                risk_text = "高"
+            
+            Helpers.draw_text(surface, risk_text, self.fonts["small"], risk_color,
+                             col_xs[4], row_y)
+            
+            buy_btn_rect = pygame.Rect(col_xs[5] - 10, row_y - 3, 50, 25)
+            pygame.draw.rect(surface, GREEN, buy_btn_rect, border_radius=4)
+            Helpers.draw_text(surface, "买入", self.fonts["small"], WHITE,
+                             buy_btn_rect.centerx, buy_btn_rect.centery, center=True)
+            
+            self.stock_click_areas.append({
+                "rect": row_rect,
+                "stock_id": stock["id"],
+                "type": "select",
+            })
+            self.stock_click_areas.append({
+                "rect": buy_btn_rect,
+                "stock_id": stock["id"],
+                "type": "buy",
+            })
+    
+    def _draw_portfolio_panel(self, surface: pygame.Surface, x: int, y: int,
+                               width: int, height: int) -> None:
+        """
+        绘制持仓面板
+        :param surface: 绘制目标表面
+        :param x: X坐标
+        :param y: Y坐标
+        :param width: 宽度
+        :param height: 高度
+        """
+        panel_rect = pygame.Rect(x, y, width, height)
+        pygame.draw.rect(surface, (255, 255, 255), panel_rect, border_radius=8)
+        pygame.draw.rect(surface, (200, 200, 220), panel_rect, width=2, border_radius=8)
+        
+        portfolio_value = self.stock_market.get_player_portfolio_value(self.stock_market_player)
+        title_text = f"我的持仓 (市值: ¥{portfolio_value:,})"
+        Helpers.draw_text(surface, title_text, self.fonts["medium"], (50, 150, 50),
+                         x + width // 2, y + 15, center=True)
+        
+        header_y = y + 50
+        col_xs = [x + 30, x + 120, x + 220, x + 320, x + 420, x + 520, x + 620]
+        headers = ["图标", "名称", "数量", "成本", "现价", "盈亏", "操作"]
+        
+        for i, header in enumerate(headers):
+            Helpers.draw_text(surface, header, self.fonts["small"], DARK_GRAY,
+                             col_xs[i], header_y)
+        
+        self.stock_click_areas = []
+        
+        holdings = self.stock_market.get_player_stocks_summary(self.stock_market_player)
+        
+        if not holdings:
+            empty_y = header_y + 50
+            Helpers.draw_text(surface, "暂无持仓，点击'行情'查看可购买股票", 
+                             self.fonts["medium"], GRAY,
+                             x + width // 2, empty_y, center=True)
+            return
+        
+        row_height = 35
+        start_y = header_y + 25
+        
+        for i, holding in enumerate(holdings):
+            row_y = start_y + i * row_height
+            if row_y + row_height > y + height - 10:
+                break
+            
+            is_selected = self.stock_market_data["selected_stock_id"] == holding["stock_id"]
+            
+            row_rect = pygame.Rect(x + 5, row_y - 5, width - 10, row_height)
+            
+            if is_selected:
+                pygame.draw.rect(surface, (220, 255, 220), row_rect, border_radius=5)
+                pygame.draw.rect(surface, GREEN, row_rect, width=2, border_radius=5)
+            
+            icon_text = holding["icon"]
+            Helpers.draw_text(surface, icon_text, self.fonts["medium"], 
+                             STOCK_SECTOR_COLORS.get(holding["sector"], GRAY),
+                             col_xs[0] + 10, row_y)
+            
+            name_text = holding["name"]
+            Helpers.draw_text(surface, name_text, self.fonts["small"], BLACK,
+                             col_xs[1], row_y)
+            
+            quantity_text = f"{holding['quantity']}股"
+            Helpers.draw_text(surface, quantity_text, self.fonts["small"], BLACK,
+                             col_xs[2], row_y)
+            
+            cost_text = f"¥{holding['cost_price']:,}"
+            Helpers.draw_text(surface, cost_text, self.fonts["small"], BLACK,
+                             col_xs[3], row_y)
+            
+            current_text = f"¥{holding['current_price']:,}"
+            Helpers.draw_text(surface, current_text, self.fonts["small"], BLACK,
+                             col_xs[4], row_y)
+            
+            pl = holding["profit_loss"]
+            pl_pct = holding["profit_loss_percent"] * 100
+            
+            if pl >= 0:
+                pl_text = f"+¥{pl:,} (+{pl_pct:.1f}%)"
+                pl_color = GREEN
+            else:
+                pl_text = f"¥{pl:,} ({pl_pct:.1f}%)"
+                pl_color = RED
+            
+            Helpers.draw_text(surface, pl_text, self.fonts["small"], pl_color,
+                             col_xs[5], row_y)
+            
+            sell_btn_rect = pygame.Rect(col_xs[6] - 10, row_y - 3, 50, 25)
+            pygame.draw.rect(surface, RED, sell_btn_rect, border_radius=4)
+            Helpers.draw_text(surface, "卖出", self.fonts["small"], WHITE,
+                             sell_btn_rect.centerx, sell_btn_rect.centery, center=True)
+            
+            self.stock_click_areas.append({
+                "rect": row_rect,
+                "stock_id": holding["stock_id"],
+                "type": "select",
+            })
+            self.stock_click_areas.append({
+                "rect": sell_btn_rect,
+                "stock_id": holding["stock_id"],
+                "type": "sell",
+            })
+    
+    def _draw_stock_detail_panel(self, surface: pygame.Surface, x: int, y: int,
+                                   width: int, height: int) -> None:
+        """
+        绘制股票详情面板
+        :param surface: 绘制目标表面
+        :param x: X坐标
+        :param y: Y坐标
+        :param width: 宽度
+        :param height: 高度
+        """
+        panel_rect = pygame.Rect(x, y, width, height)
+        pygame.draw.rect(surface, (250, 252, 255), panel_rect, border_radius=8)
+        pygame.draw.rect(surface, (180, 180, 200), panel_rect, width=2, border_radius=8)
+        
+        selected_id = self.stock_market_data["selected_stock_id"]
+        
+        if not selected_id:
+            Helpers.draw_text(surface, "请选择一只股票", self.fonts["medium"], GRAY,
+                             x + width // 2, y + height // 2, center=True)
+            return
+        
+        stock = self.stock_market.get_stock(selected_id)
+        if not stock:
+            return
+        
+        icon_text = stock["icon"]
+        name_text = stock["name"]
+        
+        icon_y = y + 25
+        Helpers.draw_text(surface, icon_text, self.fonts["large"], 
+                         STOCK_SECTOR_COLORS.get(stock["sector"], GRAY),
+                         x + 30, icon_y)
+        Helpers.draw_text(surface, name_text, self.fonts["medium"], BLACK,
+                         x + 70, icon_y + 5)
+        
+        sector_names = {
+            StockSector.TECH: "科技",
+            StockSector.FINANCE: "金融",
+            StockSector.REAL_ESTATE: "地产",
+            StockSector.CONSUMER: "消费",
+            StockSector.ENERGY: "能源",
+            StockSector.HEALTH: "医疗",
+        }
+        sector_text = f"板块: {sector_names.get(stock['sector'], '未知')}"
+        Helpers.draw_text(surface, sector_text, self.fonts["small"], DARK_GRAY,
+                         x + 30, icon_y + 35)
+        
+        price_y = y + 90
+        price_text = f"¥{stock['current_price']:,}"
+        
+        change_pct = stock["change_percent"] * 100
+        if stock["trend"].value == "up":
+            change_text = f"+{change_pct:.1f}%"
+            change_color = GREEN
+            trend_icon = "📈"
+        elif stock["trend"].value == "down":
+            change_text = f"{change_pct:.1f}%"
+            change_color = RED
+            trend_icon = "📉"
+        else:
+            change_text = "0.0%"
+            change_color = DARK_GRAY
+            trend_icon = "➡️"
+        
+        Helpers.draw_text(surface, price_text, self.fonts["large"], BLACK,
+                         x + 30, price_y)
+        Helpers.draw_text(surface, f"{trend_icon} {change_text}", 
+                         self.fonts["medium"], change_color,
+                         x + 150, price_y + 5)
+        
+        info_y = price_y + 45
+        info_items = [
+            f"波动率: {stock['volatility']*100:.0f}%",
+            f"历史最高: ¥{stock['all_time_high']:,}",
+            f"历史最低: ¥{stock['all_time_low']:,}",
+        ]
+        
+        for item in info_items:
+            Helpers.draw_text(surface, item, self.fonts["small"], DARK_GRAY,
+                             x + 30, info_y)
+            info_y += 25
+        
+        player = self.stock_market_player
+        if player and hasattr(player, 'stocks') and selected_id in player.stocks:
+            holding = player.stocks[selected_id]
+            holding_y = info_y + 10
+            
+            Helpers.draw_text(surface, "--- 我的持仓 ---", self.fonts["small"], (50, 100, 150),
+                             x + 30, holding_y)
+            holding_y += 20
+            
+            Helpers.draw_text(surface, f"持有数量: {holding['quantity']}股", 
+                             self.fonts["small"], BLACK,
+                             x + 30, holding_y)
+            holding_y += 20
+            
+            Helpers.draw_text(surface, f"成本价: ¥{holding['avg_cost_price']:,}", 
+                             self.fonts["small"], BLACK,
+                             x + 30, holding_y)
+            holding_y += 20
+            
+            current_value = stock['current_price'] * holding['quantity']
+            cost_value = holding['avg_cost_price'] * holding['quantity']
+            pl = current_value - cost_value
+            
+            if pl >= 0:
+                pl_text = f"浮动盈亏: +¥{pl:,}"
+                pl_color = GREEN
+            else:
+                pl_text = f"浮动盈亏: ¥{pl:,}"
+                pl_color = RED
+            
+            Helpers.draw_text(surface, pl_text, self.fonts["small"], pl_color,
+                             x + 30, holding_y)
+        
+        mode = self.stock_market_data.get("action_mode")
+        if mode in ["buy", "sell"]:
+            trade_y = y + height - 120
+            
+            if mode == "buy":
+                trade_title = "买入确认"
+                btn_text = "确认买入"
+                btn_color = GREEN
+            else:
+                trade_title = "卖出确认"
+                btn_text = "确认卖出"
+                btn_color = RED
+            
+            Helpers.draw_text(surface, trade_title, self.fonts["medium"], BLACK,
+                             x + width // 2, trade_y, center=True)
+            trade_y += 30
+            
+            quantity = self.stock_market_data.get("trade_quantity", 1)
+            price = stock["current_price"]
+            total = price * quantity
+            
+            Helpers.draw_text(surface, f"数量: {quantity}股", self.fonts["small"], BLACK,
+                             x + 30, trade_y)
+            Helpers.draw_text(surface, f"单价: ¥{price:,}", self.fonts["small"], BLACK,
+                             x + 30, trade_y + 20)
+            Helpers.draw_text(surface, f"总额: ¥{total:,}", self.fonts["medium"], 
+                             (200, 100, 0),
+                             x + 30, trade_y + 45)
+            
+            minus_rect = pygame.Rect(x + 140, trade_y, 30, 25)
+            plus_rect = pygame.Rect(x + 220, trade_y, 30, 25)
+            
+            pygame.draw.rect(surface, (200, 200, 200), minus_rect, border_radius=4)
+            pygame.draw.rect(surface, (200, 200, 200), plus_rect, border_radius=4)
+            
+            Helpers.draw_text(surface, "-", self.fonts["medium"], BLACK,
+                             minus_rect.centerx, minus_rect.centery, center=True)
+            Helpers.draw_text(surface, "+", self.fonts["medium"], BLACK,
+                             plus_rect.centerx, plus_rect.centery, center=True)
+            
+            self.stock_quantity_buttons = [
+                {"rect": minus_rect, "type": "minus"},
+                {"rect": plus_rect, "type": "plus"},
+            ]
+            
+            confirm_rect = pygame.Rect(x + 30, trade_y + 75, 100, 30)
+            cancel_rect = pygame.Rect(x + 150, trade_y + 75, 100, 30)
+            
+            pygame.draw.rect(surface, btn_color, confirm_rect, border_radius=5)
+            pygame.draw.rect(surface, GRAY, cancel_rect, border_radius=5)
+            
+            Helpers.draw_text(surface, btn_text, self.fonts["small"], WHITE,
+                             confirm_rect.centerx, confirm_rect.centery, center=True)
+            Helpers.draw_text(surface, "取消", self.fonts["small"], WHITE,
+                             cancel_rect.centerx, cancel_rect.centery, center=True)
+            
+            self.stock_action_buttons = [
+                {"rect": confirm_rect, "type": "confirm"},
+                {"rect": cancel_rect, "type": "cancel"},
+            ]
+    
+    def handle_stock_market_click(self, mouse_pos: Tuple[int, int]) -> Optional[Dict[str, Any]]:
+        """
+        处理股市界面的点击
+        :param mouse_pos: 鼠标位置
+        :return: 操作结果字典或None
+        """
+        if hasattr(self, 'stock_close_button') and self.stock_close_button.collidepoint(mouse_pos):
+            return {"action": "close"}
+        
+        if hasattr(self, 'stock_toggle_button') and self.stock_toggle_button.collidepoint(mouse_pos):
+            self.stock_market_data["show_portfolio"] = not self.stock_market_data["show_portfolio"]
+            return {"action": "toggle_view"}
+        
+        mode = self.stock_market_data.get("action_mode")
+        
+        if mode in ["buy", "sell"]:
+            if hasattr(self, 'stock_quantity_buttons'):
+                for btn in self.stock_quantity_buttons:
+                    if btn["rect"].collidepoint(mouse_pos):
+                        qty = self.stock_market_data.get("trade_quantity", 1)
+                        if btn["type"] == "minus":
+                            self.stock_market_data["trade_quantity"] = max(1, qty - 1)
+                        else:
+                            self.stock_market_data["trade_quantity"] = qty + 1
+                        return {"action": "adjust_quantity"}
+            
+            if hasattr(self, 'stock_action_buttons'):
+                for btn in self.stock_action_buttons:
+                    if btn["rect"].collidepoint(mouse_pos):
+                        if btn["type"] == "confirm":
+                            return {
+                                "action": "confirm_trade",
+                                "mode": mode,
+                                "stock_id": self.stock_market_data.get("selected_stock_id"),
+                                "quantity": self.stock_market_data.get("trade_quantity", 1),
+                            }
+                        else:
+                            self.stock_market_data["action_mode"] = None
+                            return {"action": "cancel_trade"}
+        
+        for area in self.stock_click_areas:
+            if area["rect"].collidepoint(mouse_pos):
+                stock_id = area["stock_id"]
+                area_type = area["type"]
+                
+                if area_type == "select":
+                    self.stock_market_data["selected_stock_id"] = stock_id
+                    return {"action": "select", "stock_id": stock_id}
+                elif area_type == "buy":
+                    self.stock_market_data["selected_stock_id"] = stock_id
+                    self.stock_market_data["action_mode"] = "buy"
+                    self.stock_market_data["trade_quantity"] = 1
+                    return {"action": "start_buy", "stock_id": stock_id}
+                elif area_type == "sell":
+                    self.stock_market_data["selected_stock_id"] = stock_id
+                    self.stock_market_data["action_mode"] = "sell"
+                    self.stock_market_data["trade_quantity"] = 1
+                    return {"action": "start_sell", "stock_id": stock_id}
+        
+        return None

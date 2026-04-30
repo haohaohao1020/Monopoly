@@ -296,3 +296,174 @@ EVENT_TRIGGER_PROBABILITY = 0.1   # 每回合10%概率触发事件
 
 # 不能与其他事件叠加的天气
 NON_STACKABLE_WEATHERS = [WeatherType.BLIZZARD]
+
+# ==================== 股市系统配置 ====================
+class StockSector:
+    """股票板块类型"""
+    TECH = "tech"           # 科技板块
+    FINANCE = "finance"     # 金融板块
+    REAL_ESTATE = "real_estate"  # 地产板块
+    CONSUMER = "consumer"    # 消费板块
+    ENERGY = "energy"       # 能源板块
+    HEALTH = "health"       # 医疗板块
+
+# 股票配置
+STOCKS_CONFIG = [
+    {
+        "id": "tech_1",
+        "name": "龙腾科技",
+        "sector": StockSector.TECH,
+        "base_price": 1000,
+        "volatility": 0.15,
+        "risk_level": "high",
+        "description": "高科技公司，波动大但潜力高",
+        "icon": "💻",
+    },
+    {
+        "id": "tech_2",
+        "name": "云端软件",
+        "sector": StockSector.TECH,
+        "base_price": 1500,
+        "volatility": 0.12,
+        "risk_level": "high",
+        "description": "云计算服务商，高成长预期",
+        "icon": "☁️",
+    },
+    {
+        "id": "finance_1",
+        "name": "金龙银行",
+        "sector": StockSector.FINANCE,
+        "base_price": 800,
+        "volatility": 0.06,
+        "risk_level": "low",
+        "description": "大型商业银行，稳定分红",
+        "icon": "🏦",
+    },
+    {
+        "id": "finance_2",
+        "name": "平安保险",
+        "sector": StockSector.FINANCE,
+        "base_price": 1200,
+        "volatility": 0.08,
+        "risk_level": "medium",
+        "description": "综合金融保险集团",
+        "icon": "🛡️",
+    },
+    {
+        "id": "real_estate_1",
+        "name": "万达地产",
+        "sector": StockSector.REAL_ESTATE,
+        "base_price": 900,
+        "volatility": 0.10,
+        "risk_level": "medium",
+        "description": "商业地产开发商",
+        "icon": "🏢",
+    },
+    {
+        "id": "real_estate_2",
+        "name": "碧桂园",
+        "sector": StockSector.REAL_ESTATE,
+        "base_price": 600,
+        "volatility": 0.13,
+        "risk_level": "high",
+        "description": "住宅地产龙头，政策敏感",
+        "icon": "🏠",
+    },
+    {
+        "id": "consumer_1",
+        "name": "茅台酒业",
+        "sector": StockSector.CONSUMER,
+        "base_price": 2500,
+        "volatility": 0.07,
+        "risk_level": "low",
+        "description": "高端白酒龙头，价值投资首选",
+        "icon": "🍶",
+    },
+    {
+        "id": "consumer_2",
+        "name": "淘宝电商",
+        "sector": StockSector.CONSUMER,
+        "base_price": 1800,
+        "volatility": 0.11,
+        "risk_level": "medium",
+        "description": "电子商务平台，促销季波动大",
+        "icon": "🛒",
+    },
+    {
+        "id": "energy_1",
+        "name": "中石油",
+        "sector": StockSector.ENERGY,
+        "base_price": 500,
+        "volatility": 0.09,
+        "risk_level": "medium",
+        "description": "石油天然气巨头，国际油价影响",
+        "icon": "⛽",
+    },
+    {
+        "id": "energy_2",
+        "name": "宁德时代",
+        "sector": StockSector.ENERGY,
+        "base_price": 2000,
+        "volatility": 0.14,
+        "risk_level": "high",
+        "description": "新能源电池龙头，技术革新快",
+        "icon": "🔋",
+    },
+    {
+        "id": "health_1",
+        "name": "恒瑞医药",
+        "sector": StockSector.HEALTH,
+        "base_price": 1600,
+        "volatility": 0.10,
+        "risk_level": "medium",
+        "description": "创新药研发企业",
+        "icon": "💊",
+    },
+    {
+        "id": "health_2",
+        "name": "迈瑞医疗",
+        "sector": StockSector.HEALTH,
+        "base_price": 1400,
+        "volatility": 0.08,
+        "risk_level": "low",
+        "description": "医疗器械龙头，需求稳定",
+        "icon": "🏥",
+    },
+]
+
+# 股票价格波动范围
+STOCK_MIN_PRICE_RATIO = 0.1    # 最低价格为基准价的10%
+STOCK_MAX_PRICE_RATIO = 5.0    # 最高价格为基准价的5倍
+
+# 每回合涨跌概率
+STOCK_UP_CHANCE = 0.45          # 上涨概率
+STOCK_DOWN_CHANCE = 0.40        # 下跌概率
+STOCK_FLAT_CHANCE = 0.15        # 横盘概率
+
+# 涨跌幅度范围（基于波动率）
+STOCK_CHANGE_MIN = 0.5          # 最小变化倍数（基于波动率）
+STOCK_CHANGE_MAX = 1.5          # 最大变化倍数（基于波动率）
+
+# 特殊事件影响
+STOCK_CRASH_RATIO = 0.30        # 崩盘时下跌30%
+STOCK_SURGE_RATIO = 0.25        # 利好时上涨25%
+
+# 板块颜色配置
+STOCK_SECTOR_COLORS = {
+    StockSector.TECH: (100, 149, 237),       # 蓝色
+    StockSector.FINANCE: (255, 215, 0),       # 金色
+    StockSector.REAL_ESTATE: (139, 69, 19),   # 棕色
+    StockSector.CONSUMER: (255, 182, 193),    # 粉色
+    StockSector.ENERGY: (255, 140, 0),        # 橙色
+    StockSector.HEALTH: (50, 205, 50),        # 绿色
+}
+
+# 风险等级颜色
+STOCK_RISK_COLORS = {
+    "low": GREEN,
+    "medium": ORANGE,
+    "high": RED,
+}
+
+# 存款利息发放间隔回合数
+DEPOSIT_INTEREST_INTERVAL = 3    # 每3回合发放一次利息

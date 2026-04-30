@@ -209,10 +209,21 @@ class BankSystem:
     
     def pay_deposit_interest(self, player: Player) -> Tuple[bool, str]:
         """
-        支付存款利息（每回合结算）
+        支付存款利息（每经过固定回合数发放一次）
         :param player: 玩家
         :return: (是否有利息, 消息)
         """
+        if not hasattr(player, 'deposit_interest_counter'):
+            player.deposit_interest_counter = 0
+        
+        player.deposit_interest_counter += 1
+        
+        if player.deposit_interest_counter < DEPOSIT_INTEREST_INTERVAL:
+            remaining = DEPOSIT_INTEREST_INTERVAL - player.deposit_interest_counter
+            return (False, f"距离下次利息发放还有 {remaining} 回合")
+        
+        player.deposit_interest_counter = 0
+        
         interest = self.calculate_deposit_interest(player)
         
         if interest <= 0:

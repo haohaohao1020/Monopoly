@@ -138,10 +138,10 @@ FATE_CARDS = [
     # 负向事件（10张）
     {
         "id": 1,
-        "name": "股市暴跌",
-        "description": "你的股票投资血本无归！",
+        "name": "股市投资亏损",
+        "description": "你的股票投资出现亏损！",
         "effect": "lose_money",
-        "value": 3000,
+        "value": 2000,
         "is_good": False,
     },
     {

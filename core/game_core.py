@@ -12,7 +12,7 @@ from managers import (
     BoardManager, DiceManager, CardManager, 
     BankSystem, ItemManager, AIController,
     CardType, AIActionType, TradeManager, TradeOffer, TradeStatus,
-    WeatherManager, EventManager
+    WeatherManager, EventManager, StockMarket, StockTrend
 )
 from ui import UIManager, UIState
 from utils.helpers import Helpers
@@ -76,6 +76,9 @@ class GameCore:
         self.weather_manager = WeatherManager()
         self.event_manager = EventManager()
         
+        # 股市管理器
+        self.stock_market = StockMarket()
+        
         # UI管理器
         self.ui_manager = UIManager(screen_width, screen_height)
         self._setup_ui_buttons()
@@ -119,6 +122,8 @@ class GameCore:
                 button.callback = self._end_turn_action
             elif button.text == "发起交易":
                 button.callback = self._start_trade_action
+            elif button.text == "股市":
+                button.callback = self._open_stock_market_action
             elif button.text == "存款":
                 button.callback = self._deposit_action
             elif button.text == "取款":
@@ -205,6 +210,9 @@ class GameCore:
         self.weather_manager = WeatherManager()
         self.event_manager = EventManager()
         
+        # 重置股市管理器
+        self.stock_market = StockMarket()
+        
         # 设置UI状态
         self.ui_manager.current_state = UIState.GAMEPLAY
         
@@ -220,6 +228,9 @@ class GameCore:
         if self.current_player_idx >= len(self.players):
             self.current_player_idx = 0
             self.turn_number += 1
+            
+            # 更新股票价格（每回合结束后更新）
+            self._update_stock_prices()
             
             # 新回合开始时检查事件触发
             self._check_event_trigger()
@@ -326,6 +337,29 @@ class GameCore:
         
         # 开始新回合
         self._start_turn()
+    
+    def _update_stock_prices(self) -> None:
+        """更新股票价格（每回合结束后调用）"""
+        is_festival = self.event_manager.is_festival()
+        current_weather = self.weather_manager.get_current_weather()
+        is_bad_event = (current_weather == WeatherType.BLIZZARD)
+        
+        if is_festival:
+            self._add_message("🎊 节日利好！优质股票大涨！", GOLD)
+        elif is_bad_event:
+            self._add_message("❄️ 暴风雪来袭！市场恐慌，部分股票崩盘！", RED)
+        
+        changes = self.stock_market.update_stock_prices(
+            self.turn_number,
+            is_bad_event=is_bad_event,
+            is_festival=is_festival
+        )
+        
+        up_count = sum(1 for c in changes.values() if c["trend"] == "up")
+        down_count = sum(1 for c in changes.values() if c["trend"] == "down")
+        flat_count = sum(1 for c in changes.values() if c["trend"] == "flat")
+        
+        self._add_message(f"股市更新：{up_count}涨 / {down_count}跌 / {flat_count}平", CYAN)
     
     def _check_weather_change(self) -> None:
         """检查天气变化"""
@@ -1348,6 +1382,63 @@ class GameCore:
         else:
             self._add_message("道具背包为空", GRAY)
     
+    def _open_stock_market_action(self) -> None:
+        """打开股市界面"""
+        if not self.game_started:
+            self._add_message("游戏未开始", RED)
+            return
+        
+        current_player = self.players[self.current_player_idx]
+        
+        if current_player.is_bankrupt:
+            self._add_message("破产玩家无法访问股市", RED)
+            return
+        
+        self.ui_manager.init_stock_market_ui(current_player, self.stock_market)
+        self.ui_manager.current_state = UIState.STOCK_MARKET
+        self._add_message(f"{current_player.name} 进入股市", CYAN)
+    
+    def _close_stock_market(self) -> None:
+        """关闭股市界面"""
+        self.ui_manager.current_state = UIState.GAMEPLAY
+        self._add_message("退出股市", CYAN)
+    
+    def _handle_stock_market_click(self, mouse_pos: Tuple[int, int]) -> None:
+        """
+        处理股市界面的点击
+        :param mouse_pos: 鼠标位置
+        """
+        result = self.ui_manager.handle_stock_market_click(mouse_pos)
+        
+        if result is None:
+            return
+        
+        if result.get("action") == "close":
+            self._close_stock_market()
+            return
+        
+        if result.get("action") == "buy":
+            stock_id = result.get("stock_id")
+            quantity = result.get("quantity", 1)
+            player = self.players[self.current_player_idx]
+            
+            success, message, cost = self.stock_market.buy_stock(player, stock_id, quantity)
+            self._add_message(message, GREEN if success else RED)
+            
+            if success:
+                self.ui_manager.init_stock_market_ui(player, self.stock_market)
+        
+        elif result.get("action") == "sell":
+            stock_id = result.get("stock_id")
+            quantity = result.get("quantity", 1)
+            player = self.players[self.current_player_idx]
+            
+            success, message, income = self.stock_market.sell_stock(player, stock_id, quantity)
+            self._add_message(message, GREEN if success else RED)
+            
+            if success:
+                self.ui_manager.init_stock_market_ui(player, self.stock_market)
+    
     def _save_game_action(self) -> None:
         """保存游戏动作"""
         if self.save_game():
@@ -1410,6 +1501,17 @@ class GameCore:
         :param event: Pygame事件
         :return: 是否处理了事件
         """
+        # 股市界面事件处理
+        if self.ui_manager.current_state == UIState.STOCK_MARKET:
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                self._handle_stock_market_click(event.pos)
+                return True
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self._close_stock_market()
+                    return True
+            return False
+        
         # UI事件处理
         if self.ui_manager.handle_event(event):
             return True
@@ -1527,6 +1629,9 @@ class GameCore:
         elif self.ui_manager.current_state == UIState.PLAYER_SELECT:
             self.ui_manager.draw_player_select(surface)
         
+        elif self.ui_manager.current_state == UIState.STOCK_MARKET:
+            self.ui_manager.draw_stock_market(surface)
+        
         elif self.ui_manager.current_state == UIState.GAMEPLAY:
             # 准备购买数据（如果在购买阶段）
             buy_property_data = None
@@ -1618,6 +1723,9 @@ class GameCore:
                 "card_manager": self.card_manager.to_dict(),
                 "bank_system": self.bank_system.to_dict(),
                 "item_manager": self.item_manager.to_dict(),
+                "weather_manager": self.weather_manager.to_dict(),
+                "event_manager": self.event_manager.to_dict(),
+                "stock_market": self.stock_market.to_dict(),
             }
             
             save_path = os.path.join(self.save_dir, SAVE_FILE_NAME)
@@ -1671,6 +1779,15 @@ class GameCore:
             
             self.item_manager = ItemManager()
             self.item_manager.from_dict(save_data.get("item_manager", {}))
+            
+            self.weather_manager = WeatherManager()
+            self.weather_manager.from_dict(save_data.get("weather_manager", {}))
+            
+            self.event_manager = EventManager()
+            self.event_manager.from_dict(save_data.get("event_manager", {}))
+            
+            self.stock_market = StockMarket()
+            self.stock_market.from_dict(save_data.get("stock_market", {}))
             
             # 重新初始化AI控制器
             self.ai_controller = AIController(

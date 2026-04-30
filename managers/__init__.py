@@ -7,3 +7,4 @@ from managers.ai_controller import AIController, AIActionType
 from managers.trade_manager import TradeManager, TradeOffer, TradeStatus, TradeType
 from managers.weather_manager import WeatherManager, WeatherType
 from managers.event_manager import EventManager, EventType
+from managers.stock_manager import StockMarket, StockTrend
