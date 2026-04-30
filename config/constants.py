@@ -1,8 +1,8 @@
 import pygame
 
 # ==================== 游戏基础配置 ====================
-SCREEN_WIDTH = 1200
-SCREEN_HEIGHT = 800
+SCREEN_WIDTH = 1400
+SCREEN_HEIGHT = 900
 FPS = 60
 GAME_TITLE = "大富翁 - 中国城市版"
 
@@ -34,16 +34,16 @@ PLAYER_COLORS = [
 PLAYER_NAMES = ["玩家1", "玩家2", "玩家3", "玩家4"]
 
 # ==================== 棋盘配置 ====================
-# 棋盘尺寸
-BOARD_OUTER_WIDTH = 700
-BOARD_OUTER_HEIGHT = 700
-BOARD_CORNER_SIZE = 80
+# 棋盘尺寸（增大版）
+BOARD_OUTER_WIDTH = 850
+BOARD_OUTER_HEIGHT = 850
+BOARD_CORNER_SIZE = 100
 BOARD_SIDE_WIDTH = (BOARD_OUTER_WIDTH - 2 * BOARD_CORNER_SIZE) // 9
 BOARD_SIDE_HEIGHT = (BOARD_OUTER_HEIGHT - 2 * BOARD_CORNER_SIZE) // 9
 
 # 棋盘位置
-BOARD_X = 50
-BOARD_Y = 50
+BOARD_X = 30
+BOARD_Y = 30
 
 # 建筑等级对应的显示图标
 BUILDING_LEVELS = {

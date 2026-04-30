@@ -340,8 +340,159 @@ class UIManager:
     
     def create_player_select_buttons(self) -> None:
         """创建玩家选择按钮"""
-        # 这部分会在游戏核心中动态创建
-        pass
+        self.buttons["player_select"] = []
+        
+        center_x = self.screen_width // 2
+        center_y = self.screen_height // 2
+        
+        button_width = 120
+        button_height = 50
+        spacing = 30
+        
+        # 玩家人数选择标题位置
+        start_y = center_y - 150
+        
+        # 玩家人数选择按钮
+        for num_players in range(2, 5):
+            x = center_x - (button_width * 3 + spacing * 2) // 2 + (num_players - 2) * (button_width + spacing)
+            self.buttons["player_select"].append(Button(
+                x, start_y,
+                button_width, button_height,
+                f"{num_players}人",
+                bg_color=CYAN,
+                text_color=BLACK
+            ))
+        
+        # 玩家类型选择区域（初始隐藏）
+        self.player_configs = []
+        self.selected_num_players = 0
+        
+        # 开始游戏按钮
+        self.buttons["player_select"].append(Button(
+            center_x - 100, center_y + 200,
+            200, 50,
+            "开始游戏",
+            bg_color=GREEN,
+            text_color=WHITE
+        ))
+        
+        # 返回按钮
+        self.buttons["player_select"].append(Button(
+            center_x - 100, center_y + 270,
+            200, 50,
+            "返回主菜单",
+            bg_color=GRAY,
+            text_color=WHITE
+        ))
+    
+    def create_player_type_buttons(self, num_players: int) -> None:
+        """
+        创建玩家类型选择按钮（人/AI）
+        :param num_players: 玩家数量
+        """
+        # 清除之前的玩家类型按钮，保留人数选择和开始/返回按钮
+        self.buttons["player_select"] = [b for b in self.buttons["player_select"] 
+                                         if b.text in ["开始游戏", "返回主菜单"] or b.text in ["2人", "3人", "4人"]]
+        
+        self.selected_num_players = num_players
+        self.player_configs = []
+        
+        center_x = self.screen_width // 2
+        button_width = 100
+        button_height = 40
+        spacing = 20
+        
+        start_y = self.screen_height // 2 - 50
+        
+        for i in range(num_players):
+            # 玩家标签
+            self.player_configs.append({
+                "player_id": i,
+                "is_ai": (i > 0),  # 默认第一个是人类玩家
+                "ai_difficulty": "hard" if i > 0 else None
+            })
+            
+            # 玩家类型切换按钮
+            x = center_x - (button_width * 2 + spacing) // 2
+            y = start_y + i * (button_height + 30)
+            
+            # 人类按钮
+            human_btn = Button(
+                x, y, button_width, button_height,
+                "人类",
+                bg_color=GREEN if i == 0 else LIGHT_GRAY,
+                text_color=WHITE if i == 0 else BLACK
+            )
+            human_btn.player_index = i
+            human_btn.is_ai_button = False
+            self.buttons["player_select"].append(human_btn)
+            
+            # AI按钮
+            ai_btn = Button(
+                x + button_width + spacing, y, button_width, button_height,
+                "AI电脑",
+                bg_color=BLUE if i > 0 else LIGHT_GRAY,
+                text_color=WHITE if i > 0 else BLACK
+            )
+            ai_btn.player_index = i
+            ai_btn.is_ai_button = True
+            self.buttons["player_select"].append(ai_btn)
+    
+    def draw_player_select(self, surface: pygame.Surface) -> None:
+        """
+        绘制玩家选择界面
+        :param surface: 绘制目标表面
+        """
+        # 背景渐变
+        Helpers.create_gradient(surface, (50, 100, 150), (20, 40, 80))
+        
+        center_x = self.screen_width // 2
+        
+        # 标题
+        title_font = self.fonts["title"]
+        title_text = "选择玩家人数"
+        title_surface = title_font.render(title_text, True, GOLD)
+        title_rect = title_surface.get_rect(center=(center_x, 120))
+        surface.blit(title_surface, title_rect)
+        
+        # 副标题
+        subtitle_font = self.fonts["medium"]
+        subtitle_text = "请选择游戏人数（2-4人）"
+        subtitle_surface = subtitle_font.render(subtitle_text, True, WHITE)
+        subtitle_rect = subtitle_surface.get_rect(center=(center_x, 180))
+        surface.blit(subtitle_surface, subtitle_rect)
+        
+        # 如果已选择人数，显示玩家类型选择
+        if self.selected_num_players > 0:
+            # 玩家类型选择标题
+            type_title = "设置玩家类型"
+            type_surface = self.fonts["large"].render(type_title, True, CYAN)
+            type_rect = type_surface.get_rect(center=(center_x, 280))
+            surface.blit(type_surface, type_rect)
+            
+            # 绘制玩家配置卡片
+            start_y = self.screen_height // 2 - 50
+            card_width = 280
+            card_height = 50
+            card_spacing = 20
+            
+            for i, config in enumerate(self.player_configs):
+                card_x = center_x - card_width // 2
+                card_y = start_y + i * (card_height + card_spacing)
+                
+                # 卡片背景
+                card_rect = pygame.Rect(card_x, card_y, card_width, card_height)
+                pygame.draw.rect(surface, (240, 240, 255), card_rect, border_radius=10)
+                pygame.draw.rect(surface, PLAYER_COLORS[i], card_rect, width=3, border_radius=10)
+                
+                # 玩家名称
+                name_text = f"玩家{i+1}"
+                Helpers.draw_text(surface, name_text, self.fonts["medium"], PLAYER_COLORS[i],
+                                 card_x + 30, card_y + card_height // 2)
+        
+        # 绘制按钮
+        for button in self.buttons["player_select"]:
+            button.draw(surface, self.fonts["medium"])
     
     # ==================== 游戏界面 ====================
     
@@ -349,6 +500,9 @@ class UIManager:
         """创建游戏界面按钮"""
         x = self.button_area_x
         y = self.button_area_y
+        
+        # 调整按钮区域以适应更多按钮
+        self.button_rows = 6
         
         # 掷骰子按钮
         self.buttons["gameplay"].append(Button(
@@ -367,9 +521,18 @@ class UIManager:
             text_color=WHITE
         ))
         
-        # 存款按钮
+        # 交易按钮
         self.buttons["gameplay"].append(Button(
             x, y + (self.button_height + self.button_spacing) * 2,
+            self.button_width, self.button_height,
+            "发起交易",
+            bg_color=(255, 140, 0),
+            text_color=WHITE
+        ))
+        
+        # 存款按钮
+        self.buttons["gameplay"].append(Button(
+            x, y + (self.button_height + self.button_spacing) * 3,
             self.button_width // 2 - 5, self.button_height,
             "存款",
             bg_color=BLUE,
@@ -378,7 +541,7 @@ class UIManager:
         
         # 取款按钮
         self.buttons["gameplay"].append(Button(
-            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 2,
+            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 3,
             self.button_width // 2 - 5, self.button_height,
             "取款",
             bg_color=CYAN,
@@ -387,7 +550,7 @@ class UIManager:
         
         # 道具按钮
         self.buttons["gameplay"].append(Button(
-            x, y + (self.button_height + self.button_spacing) * 3,
+            x, y + (self.button_height + self.button_spacing) * 4,
             self.button_width, self.button_height,
             "道具背包",
             bg_color=PURPLE,
@@ -396,7 +559,7 @@ class UIManager:
         
         # 保存按钮
         self.buttons["gameplay"].append(Button(
-            x, y + (self.button_height + self.button_spacing) * 4,
+            x, y + (self.button_height + self.button_spacing) * 5,
             self.button_width // 2 - 5, self.button_height,
             "保存",
             bg_color=GOLD,
@@ -405,7 +568,7 @@ class UIManager:
         
         # 暂停按钮
         self.buttons["gameplay"].append(Button(
-            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 4,
+            x + self.button_width // 2 + 5, y + (self.button_height + self.button_spacing) * 5,
             self.button_width // 2 - 5, self.button_height,
             "暂停",
             bg_color=GRAY,
@@ -1084,6 +1247,21 @@ class UIManager:
         buttons = []
         if self.current_state == UIState.MAIN_MENU:
             buttons = self.buttons.get("main_menu", [])
+        elif self.current_state == UIState.PLAYER_SELECT:
+            buttons = self.buttons.get("player_select", [])
+            # 处理玩家选择界面的特殊事件
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                for button in buttons:
+                    if button.rect.collidepoint(event.pos):
+                        # 玩家人数选择按钮
+                        if button.text in ["2人", "3人", "4人"]:
+                            num_players = int(button.text[0])
+                            self.create_player_type_buttons(num_players)
+                            return True
+                        # 玩家类型切换按钮
+                        elif hasattr(button, 'is_ai_button'):
+                            self._toggle_player_type(button.player_index, button.is_ai_button)
+                            return True
         elif self.current_state == UIState.GAMEPLAY:
             buttons = self.buttons.get("gameplay", [])
         elif self.current_state == UIState.PAUSE:
@@ -1094,6 +1272,575 @@ class UIManager:
                 return True
         
         return False
+    
+    def _toggle_player_type(self, player_index: int, is_ai_button: bool) -> None:
+        """
+        切换玩家类型（人类/AI
+        :param player_index: 玩家索引
+        :param is_ai_button: 是否点击的是AI按钮
+        """
+        if 0 <= player_index < len(self.player_configs):
+            config = self.player_configs[player_index]
+            
+            if is_ai_button:
+                config["is_ai"] = True
+                config["ai_difficulty"] = "hard"
+            else:
+                config["is_ai"] = False
+                config["ai_difficulty"] = None
+            
+            # 更新对应按钮的颜色
+            for button in self.buttons.get("player_select", []):
+                if hasattr(button, 'player_index') and button.player_index == player_index:
+                    if button.is_ai_button:
+                        button.bg_color = BLUE if config["is_ai"] else LIGHT_GRAY
+                        button.text_color = WHITE if config["is_ai"] else BLACK
+                    else:
+                        button.bg_color = GREEN if not config["is_ai"] else LIGHT_GRAY
+                        button.text_color = WHITE if not config["is_ai"] else BLACK
+    
+    # ==================== 交易界面 ====================
+    
+    def init_trade_ui(self, players: List[Player], current_player_idx: int) -> None:
+        """
+        初始化交易界面
+        :param players: 玩家列表
+        :param current_player_idx: 当前玩家索引
+        """
+        self.trade_phase = "select_target"  # select_target, create_offer, waiting_response
+        self.trade_target_idx = -1
+        self.trade_offer = None
+        self.trade_players = players
+        self.trade_current_idx = current_player_idx
+        
+        # 选中的物品
+        self.selected_offer_props: List[int] = []
+        self.selected_offer_gold: int = 0
+        self.selected_offer_items: Dict[str, int] = {}
+        
+        self.selected_request_props: List[int] = []
+        self.selected_request_gold: int = 0
+        self.selected_request_items: Dict[str, int] = {}
+    
+    def draw_trade_interface(self, surface: pygame.Surface) -> None:
+        """
+        绘制交易界面
+        :param surface: 绘制目标表面
+        """
+        # 半透明遮罩
+        overlay = pygame.Surface((self.screen_width, self.screen_height), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        
+        if self.trade_phase == "select_target":
+            self._draw_trade_target_select(surface)
+        elif self.trade_phase == "create_offer":
+            self._draw_trade_offer_create(surface)
+        elif self.trade_phase == "waiting_response":
+            self._draw_trade_waiting_response(surface)
+        elif self.trade_phase == "incoming_trade":
+            self._draw_trade_incoming(surface)
+    
+    def _draw_trade_target_select(self, surface: pygame.Surface) -> None:
+        """
+        绘制交易目标选择界面
+        :param surface: 绘制目标表面
+        """
+        panel_width = 500
+        panel_height = 400
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        # 面板背景
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (250, 248, 245), panel_rect, 15)
+        pygame.draw.rect(surface, (100, 80, 60), panel_rect, width=3, border_radius=15)
+        
+        # 标题
+        Helpers.draw_text(surface, "选择交易对象", self.fonts["large"], (80, 60, 40),
+                         panel_x + panel_width // 2, panel_y + 35, center=True)
+        
+        # 绘制可选玩家按钮
+        button_width = 200
+        button_height = 50
+        spacing = 20
+        
+        current_player = self.trade_players[self.trade_current_idx]
+        
+        y = panel_y + 80
+        
+        # 存储目标按钮
+        self.trade_target_buttons = []
+        
+        for i, player in enumerate(self.trade_players):
+            if i == self.trade_current_idx or player.is_bankrupt:
+                continue
+            
+            btn_rect = pygame.Rect(
+                panel_x + (panel_width - button_width) // 2,
+                y,
+                button_width,
+                button_height
+            )
+            
+            # 按钮背景
+            pygame.draw.rect(surface, player.color, btn_rect, border_radius=8)
+            pygame.draw.rect(surface, (50, 50, 50), btn_rect, width=2, border_radius=8)
+            
+            # 玩家名称
+            text_color = WHITE if sum(player.color) < 382 else BLACK
+            Helpers.draw_text(surface, f"与 {player.name} 交易", self.fonts["medium"], text_color,
+                             btn_rect.centerx, btn_rect.centery, center=True)
+            
+            # 存储按钮信息
+            self.trade_target_buttons.append({
+                "rect": btn_rect,
+                "target_idx": i
+            })
+            
+            y += button_height + spacing
+        
+        # 取消按钮
+        cancel_rect = pygame.Rect(
+            panel_x + (panel_width - button_width) // 2,
+            panel_y + panel_height - 70,
+            button_width,
+            button_height
+        )
+        pygame.draw.rect(surface, (200, 100, 100), cancel_rect, border_radius=8)
+        pygame.draw.rect(surface, (100, 50, 50), cancel_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "取消", self.fonts["medium"], WHITE,
+                         cancel_rect.centerx, cancel_rect.centery, center=True)
+        
+        self.trade_cancel_button = cancel_rect
+    
+    def _draw_trade_offer_create(self, surface: pygame.Surface) -> None:
+        """
+        绘制交易报价创建界面
+        :param surface: 绘制目标表面
+        """
+        panel_width = 700
+        panel_height = 550
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        # 面板背景
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (245, 250, 255), panel_rect, 15)
+        pygame.draw.rect(surface, (80, 100, 150), panel_rect, width=3, border_radius=15)
+        
+        # 标题
+        target_player = self.trade_players[self.trade_target_idx]
+        current_player = self.trade_players[self.trade_current_idx]
+        
+        title_text = f"创建交易报价 - 与 {target_player.name}"
+        Helpers.draw_text(surface, title_text, self.fonts["large"], (50, 60, 100),
+                         panel_x + panel_width // 2, panel_y + 30, center=True)
+        
+        # 分隔线
+        mid_x = panel_x + panel_width // 2
+        pygame.draw.line(surface, (150, 150, 180),
+                        (mid_x, panel_y + 60), (mid_x, panel_y + panel_height - 80), 2)
+        
+        # 左侧：我给出的
+        left_x = panel_x + 20
+        right_x = mid_x + 20
+        col_width = panel_width // 2 - 40
+        
+        Helpers.draw_text(surface, "我给出的", self.fonts["medium"], (50, 100, 50),
+                         left_x + col_width // 2, panel_y + 70, center=True)
+        
+        Helpers.draw_text(surface, "我想要的", self.fonts["medium"], (100, 50, 50),
+                         right_x + col_width // 2, panel_y + 70, center=True)
+        
+        # 绘制地产列表
+        y = panel_y + 100
+        
+        # 我给出的地产
+        Helpers.draw_text(surface, "地产:", self.fonts["small"], DARK_GRAY,
+                         left_x, y)
+        
+        y += 25
+        
+        for prop_id in current_player.properties:
+            prop_data = BOARD_DATA[prop_id]
+            prop_name = prop_data.get("name", "未知")
+            building_level = current_player.properties.get(prop_id, 0)
+            building_names = ["空地", "小屋", "楼房", "大厦", "酒店"]
+            
+            prop_rect = pygame.Rect(left_x, y, col_width - 10, 25)
+            
+            # 检查是否选中
+            is_selected = prop_id in self.selected_offer_props
+            
+            if is_selected:
+                pygame.draw.rect(surface, (180, 255, 180), prop_rect, border_radius=4)
+                pygame.draw.rect(surface, (50, 150, 50), prop_rect, width=2, border_radius=4)
+            else:
+                pygame.draw.rect(surface, (240, 240, 240), prop_rect, border_radius=4)
+                pygame.draw.rect(surface, (180, 180, 180), prop_rect, width=1, border_radius=4)
+            
+            display_text = f"{prop_name} ({building_names[building_level]})"
+            Helpers.draw_text(surface, display_text, self.fonts["small"], BLACK,
+                             left_x + 5, y + 4)
+            
+            # 存储可点击区域
+            if not hasattr(self, 'trade_click_offer_props'):
+                self.trade_click_offer_props = []
+                self.trade_click_request_props = []
+            
+            self.trade_click_offer_props.append({
+                "rect": prop_rect,
+                "prop_id": prop_id,
+                "type": "offer_prop"
+            })
+            
+            y += 30
+        
+        # 我想要的地产（目标玩家的地产）
+        y = panel_y + 100 + 25
+        
+        Helpers.draw_text(surface, "地产:", self.fonts["small"], DARK_GRAY,
+                         right_x, y)
+        
+        y += 25
+        
+        for prop_id in target_player.properties:
+            prop_data = BOARD_DATA[prop_id]
+            prop_name = prop_data.get("name", "未知")
+            building_level = target_player.properties.get(prop_id, 0)
+            building_names = ["空地", "小屋", "楼房", "大厦", "酒店"]
+            
+            prop_rect = pygame.Rect(right_x, y, col_width - 10, 25)
+            
+            # 检查是否选中
+            is_selected = prop_id in self.selected_request_props
+            
+            if is_selected:
+                pygame.draw.rect(surface, (255, 180, 180), prop_rect, border_radius=4)
+                pygame.draw.rect(surface, (150, 50, 50), prop_rect, width=2, border_radius=4)
+            else:
+                pygame.draw.rect(surface, (240, 240, 240), prop_rect, border_radius=4)
+                pygame.draw.rect(surface, (180, 180, 180), prop_rect, width=1, border_radius=4)
+            
+            display_text = f"{prop_name} ({building_names[building_level]})"
+            Helpers.draw_text(surface, display_text, self.fonts["small"], BLACK,
+                             right_x + 5, y + 4)
+            
+            self.trade_click_request_props.append({
+                "rect": prop_rect,
+                "prop_id": prop_id,
+                "type": "request_prop"
+            })
+            
+            y += 30
+        
+        # 金币输入区域
+        # 简化：固定金额选择
+        gold_y = panel_y + panel_height - 150
+        
+        # 我给出的金币
+        gold_btn_width = 60
+        gold_btn_height = 30
+        
+        # 我给出的金币
+        Helpers.draw_text(surface, f"金币: {self.selected_offer_gold:,}", self.fonts["small"], BLACK,
+                         left_x + col_width // 2, gold_y, center=True)
+        
+        # 增减按钮
+        offer_minus_rect = pygame.Rect(left_x + 30, gold_y - 15, gold_btn_width, gold_btn_height)
+        offer_plus_rect = pygame.Rect(left_x + col_width - 90, gold_y - 15, gold_btn_width, gold_btn_height)
+        
+        pygame.draw.rect(surface, (200, 200, 200), offer_minus_rect, border_radius=4)
+        pygame.draw.rect(surface, (200, 200, 200), offer_plus_rect, border_radius=4)
+        
+        Helpers.draw_text(surface, "-1000", self.fonts["small"], BLACK,
+                         offer_minus_rect.centerx, offer_minus_rect.centery, center=True)
+        Helpers.draw_text(surface, "+1000", self.fonts["small"], BLACK,
+                         offer_plus_rect.centerx, offer_plus_rect.centery, center=True)
+        
+        # 我想要的金币
+        Helpers.draw_text(surface, f"金币: {self.selected_request_gold:,}", self.fonts["small"], BLACK,
+                         right_x + col_width // 2, gold_y, center=True)
+        
+        request_minus_rect = pygame.Rect(right_x + 30, gold_y - 15, gold_btn_width, gold_btn_height)
+        request_plus_rect = pygame.Rect(right_x + col_width - 90, gold_y - 15, gold_btn_width, gold_btn_height)
+        
+        pygame.draw.rect(surface, (200, 200, 200), request_minus_rect, border_radius=4)
+        pygame.draw.rect(surface, (200, 200, 200), request_plus_rect, border_radius=4)
+        
+        Helpers.draw_text(surface, "-1000", self.fonts["small"], BLACK,
+                         request_minus_rect.centerx, request_minus_rect.centery, center=True)
+        Helpers.draw_text(surface, "+1000", self.fonts["small"], BLACK,
+                         request_plus_rect.centerx, request_plus_rect.centery, center=True)
+        
+        # 存储金币按钮
+        self.trade_gold_buttons = [
+            {"rect": offer_minus_rect, "type": "offer_minus"},
+            {"rect": offer_plus_rect, "type": "offer_plus"},
+            {"rect": request_minus_rect, "type": "request_minus"},
+            {"rect": request_plus_rect, "type": "request_plus"},
+        ]
+        
+        # 底部按钮
+        btn_width = 120
+        btn_height = 40
+        btn_y = panel_y + panel_height - 60
+        btn_spacing = 20
+        
+        # 发送报价按钮
+        send_rect = pygame.Rect(
+            panel_x + panel_width // 2 - btn_width - btn_spacing // 2,
+            btn_y,
+            btn_width,
+            btn_height
+        )
+        pygame.draw.rect(surface, GREEN, send_rect, border_radius=8)
+        pygame.draw.rect(surface, (0, 100, 0), send_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "发送报价", self.fonts["medium"], WHITE,
+                         send_rect.centerx, send_rect.centery, center=True)
+        
+        # 取消按钮
+        cancel_rect = pygame.Rect(
+            panel_x + panel_width // 2 + btn_spacing // 2,
+            btn_y,
+            btn_width,
+            btn_height
+        )
+        pygame.draw.rect(surface, (200, 100, 100), cancel_rect, border_radius=8)
+        pygame.draw.rect(surface, (100, 50, 50), cancel_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "取消", self.fonts["medium"], WHITE,
+                         cancel_rect.centerx, cancel_rect.centery, center=True)
+        
+        self.trade_send_button = send_rect
+        self.trade_cancel_button = cancel_rect
+    
+    def _draw_trade_waiting_response(self, surface: pygame.Surface) -> None:
+        """
+        绘制等待对方回应的界面
+        :param surface: 绘制目标表面
+        """
+        panel_width = 450
+        panel_height = 300
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        # 面板背景
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (250, 248, 245), panel_rect, 15)
+        pygame.draw.rect(surface, (100, 80, 60), panel_rect, width=3, border_radius=15)
+        
+        # 标题
+        target_player = self.trade_players[self.trade_target_idx]
+        Helpers.draw_text(surface, "等待对方回应...", self.fonts["large"], (80, 60, 40),
+                         panel_x + panel_width // 2, panel_y + 40, center=True)
+        
+        Helpers.draw_text(surface, f"交易对象: {target_player.name}", self.fonts["medium"], DARK_GRAY,
+                         panel_x + panel_width // 2, panel_y + 80, center=True)
+        
+        # 交易内容
+        if self.trade_offer:
+            desc = self.trade_offer.get_description()
+            # 分行显示
+            y = panel_y + 120
+            for line in desc.split(" | "):
+                Helpers.draw_text(surface, line, self.fonts["small"], BLACK,
+                                 panel_x + panel_width // 2, y, center=True)
+                y += 25
+        
+        # 如果是AI玩家，显示思考提示
+        if target_player.is_ai():
+            Helpers.draw_text(surface, "AI正在思考...", self.fonts["medium"], ORANGE,
+                             panel_x + panel_width // 2, panel_y + panel_height - 60, center=True)
+        
+        # 取消按钮
+        btn_width = 120
+        btn_height = 40
+        
+        cancel_rect = pygame.Rect(
+            panel_x + (panel_width - btn_width) // 2,
+            panel_y + panel_height - 50,
+            btn_width,
+            btn_height
+        )
+        pygame.draw.rect(surface, (200, 100, 100), cancel_rect, border_radius=8)
+        pygame.draw.rect(surface, (100, 50, 50), cancel_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "取消交易", self.fonts["medium"], WHITE,
+                         cancel_rect.centerx, cancel_rect.centery, center=True)
+        
+        self.trade_cancel_button = cancel_rect
+    
+    def _draw_trade_incoming(self, surface: pygame.Surface) -> None:
+        """
+        绘制收到交易报价的界面
+        :param surface: 绘制目标表面
+        """
+        panel_width = 550
+        panel_height = 400
+        panel_x = (self.screen_width - panel_width) // 2
+        panel_y = (self.screen_height - panel_height) // 2
+        
+        # 面板背景
+        panel_rect = pygame.Rect(panel_x, panel_y, panel_width, panel_height)
+        Helpers.draw_rounded_rect(surface, (245, 250, 255), panel_rect, 15)
+        pygame.draw.rect(surface, (255, 140, 0), panel_rect, width=3, border_radius=15)
+        
+        # 标题
+        initiator_player = self.trade_players[self.trade_initiator_idx]
+        
+        Helpers.draw_text(surface, "收到交易报价！", self.fonts["large"], (255, 100, 0),
+                         panel_x + panel_width // 2, panel_y + 40, center=True)
+        
+        Helpers.draw_text(surface, f"来自: {initiator_player.name}", self.fonts["medium"], DARK_GRAY,
+                         panel_x + panel_width // 2, panel_y + 80, center=True)
+        
+        # 交易内容
+        if self.trade_offer:
+            desc = self.trade_offer.get_description()
+            
+            y = panel_y + 120
+            
+            # 分隔线
+            mid_x = panel_x + panel_width // 2
+            pygame.draw.line(surface, (180, 180, 200),
+                            (panel_x + 30, y - 10), (panel_x + panel_width - 30, y - 10), 1)
+            
+            # 显示内容
+            for line in desc.split(" | "):
+                Helpers.draw_text(surface, line, self.fonts["small"], BLACK,
+                                 panel_x + panel_width // 2, y, center=True)
+                y += 25
+        
+        # 底部按钮
+        btn_width = 120
+        btn_height = 45
+        btn_y = panel_y + panel_height - 70
+        btn_spacing = 30
+        
+        # 接受按钮
+        accept_rect = pygame.Rect(
+            panel_x + panel_width // 2 - btn_width * 1.5 - btn_spacing,
+            btn_y,
+            btn_width,
+            btn_height
+        )
+        pygame.draw.rect(surface, GREEN, accept_rect, border_radius=8)
+        pygame.draw.rect(surface, (0, 100, 0), accept_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "接受", self.fonts["medium"], WHITE,
+                         accept_rect.centerx, accept_rect.centery, center=True)
+        
+        # 拒绝按钮
+        reject_rect = pygame.Rect(
+            panel_x + panel_width // 2 - btn_width // 2,
+            btn_y,
+            btn_width,
+            btn_height
+        )
+        pygame.draw.rect(surface, (200, 100, 100), reject_rect, border_radius=8)
+        pygame.draw.rect(surface, (100, 50, 50), reject_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "拒绝", self.fonts["medium"], WHITE,
+                         reject_rect.centerx, reject_rect.centery, center=True)
+        
+        # 还价按钮
+        counter_rect = pygame.Rect(
+            panel_x + panel_width // 2 + btn_width // 2 + btn_spacing,
+            btn_y,
+            btn_width,
+            btn_height
+        )
+        pygame.draw.rect(surface, ORANGE, counter_rect, border_radius=8)
+        pygame.draw.rect(surface, (150, 100, 0), counter_rect, width=2, border_radius=8)
+        Helpers.draw_text(surface, "还价", self.fonts["medium"], WHITE,
+                         counter_rect.centerx, counter_rect.centery, center=True)
+        
+        self.trade_accept_button = accept_rect
+        self.trade_reject_button = reject_rect
+        self.trade_counter_button = counter_rect
+    
+    def handle_trade_click(self, mouse_pos: Tuple[int, int]) -> Optional[str]:
+        """
+        处理交易界面的点击
+        :param mouse_pos: 鼠标位置
+        :return: 操作结果描述
+        """
+        if self.trade_phase == "select_target":
+            # 检查目标按钮
+            if hasattr(self, 'trade_target_buttons'):
+                for btn_info in self.trade_target_buttons:
+                    if btn_info["rect"].collidepoint(mouse_pos):
+                        self.trade_target_idx = btn_info["target_idx"]
+                        self.trade_phase = "create_offer"
+                        # 重置选择
+                        self.selected_offer_props = []
+                        self.selected_offer_gold = 0
+                        self.selected_request_props = []
+                        self.selected_request_gold = 0
+                        return "target_selected"
+            
+            # 取消按钮
+            if hasattr(self, 'trade_cancel_button') and self.trade_cancel_button.collidepoint(mouse_pos):
+                return "cancel"
+        
+        elif self.trade_phase == "create_offer":
+            # 检查地产选择
+            if hasattr(self, 'trade_click_offer_props'):
+                for item in self.trade_click_offer_props:
+                    if item["rect"].collidepoint(mouse_pos):
+                        prop_id = item["prop_id"]
+                        if prop_id in self.selected_offer_props:
+                            self.selected_offer_props.remove(prop_id)
+                        else:
+                            self.selected_offer_props.append(prop_id)
+                        return "prop_toggle"
+            
+            if hasattr(self, 'trade_click_request_props'):
+                for item in self.trade_click_request_props:
+                    if item["rect"].collidepoint(mouse_pos):
+                        prop_id = item["prop_id"]
+                        if prop_id in self.selected_request_props:
+                            self.selected_request_props.remove(prop_id)
+                        else:
+                            self.selected_request_props.append(prop_id)
+                        return "prop_toggle"
+            
+            # 检查金币按钮
+            if hasattr(self, 'trade_gold_buttons'):
+                for btn in self.trade_gold_buttons:
+                    if btn["rect"].collidepoint(mouse_pos):
+                        btn_type = btn["type"]
+                        if btn_type == "offer_minus":
+                            self.selected_offer_gold = max(0, self.selected_offer_gold - 1000)
+                        elif btn_type == "offer_plus":
+                            self.selected_offer_gold += 1000
+                        elif btn_type == "request_minus":
+                            self.selected_request_gold = max(0, self.selected_request_gold - 1000)
+                        elif btn_type == "request_plus":
+                            self.selected_request_gold += 1000
+                        return "gold_adjust"
+            
+            # 发送按钮
+            if hasattr(self, 'trade_send_button') and self.trade_send_button.collidepoint(mouse_pos):
+                return "send_offer"
+            
+            # 取消按钮
+            if hasattr(self, 'trade_cancel_button') and self.trade_cancel_button.collidepoint(mouse_pos):
+                return "cancel"
+        
+        elif self.trade_phase == "waiting_response":
+            if hasattr(self, 'trade_cancel_button') and self.trade_cancel_button.collidepoint(mouse_pos):
+                return "cancel"
+        
+        elif self.trade_phase == "incoming_trade":
+            if hasattr(self, 'trade_accept_button') and self.trade_accept_button.collidepoint(mouse_pos):
+                return "accept"
+            
+            if hasattr(self, 'trade_reject_button') and self.trade_reject_button.collidepoint(mouse_pos):
+                return "reject"
+            
+            if hasattr(self, 'trade_counter_button') and self.trade_counter_button.collidepoint(mouse_pos):
+                return "counter"
+        
+        return None
     
     # ==================== 辅助方法 ====================
     

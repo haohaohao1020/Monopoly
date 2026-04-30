@@ -409,11 +409,102 @@ class BoardManager:
                                    BOARD_Y + BOARD_CORNER_SIZE + 2,
                                    BOARD_OUTER_WIDTH - 2 * BOARD_CORNER_SIZE - 4,
                                    BOARD_OUTER_HEIGHT - 2 * BOARD_CORNER_SIZE - 4)
-        pygame.draw.rect(surface, (245, 240, 235), center_rect)
+        
+        # 更美观的中央区域背景
+        pygame.draw.rect(surface, (248, 245, 240), center_rect)
+        
+        # 中央区域装饰边框
+        inner_border_rect = pygame.Rect(center_rect.x + 8, center_rect.y + 8,
+                                        center_rect.width - 16, center_rect.height - 16)
+        pygame.draw.rect(surface, (200, 180, 150), inner_border_rect, width=2, border_radius=8)
+        
+        # 中央区域内容 - 游戏标题和装饰
+        center_x = center_rect.centerx
+        center_y = center_rect.centery
+        
+        # 绘制游戏标题
+        title_font = fonts.get("large", pygame.font.Font(None, 36))
+        Helpers.draw_text(surface, "大富翁", title_font, (180, 100, 50),
+                         center_x, center_y - 30, center=True)
+        
+        # 绘制副标题
+        subtitle_font = fonts.get("medium", pygame.font.Font(None, 18))
+        Helpers.draw_text(surface, "中国城市版", subtitle_font, (120, 80, 40),
+                         center_x, center_y + 10, center=True)
+        
+        # 绘制装饰性角落图案
+        corner_size = 30
+        
+        # 左上角装饰
+        self._draw_decorative_corner(surface, center_rect.x + 15, center_rect.y + 15, 
+                                      corner_size, (200, 160, 100))
+        # 右上角装饰
+        self._draw_decorative_corner(surface, center_rect.right - 15 - corner_size, center_rect.y + 15,
+                                      corner_size, (200, 160, 100), flip_x=True)
+        # 左下角装饰
+        self._draw_decorative_corner(surface, center_rect.x + 15, center_rect.bottom - 15 - corner_size,
+                                      corner_size, (200, 160, 100), flip_y=True)
+        # 右下角装饰
+        self._draw_decorative_corner(surface, center_rect.right - 15 - corner_size, center_rect.bottom - 15 - corner_size,
+                                      corner_size, (200, 160, 100), flip_x=True, flip_y=True)
         
         # 绘制每个地块
         for prop_id in range(40):
             self._draw_property(surface, prop_id, players, fonts)
+    
+    def _draw_decorative_corner(self, surface: pygame.Surface, x: int, y: int, 
+                                  size: int, color: Tuple[int, int, int],
+                                  flip_x: bool = False, flip_y: bool = False) -> None:
+        """
+        绘制装饰性角落图案
+        :param surface: 绘制目标表面
+        :param x: 左上角x坐标
+        :param y: 左上角y坐标
+        :param size: 图案大小
+        :param color: 颜色
+        :param flip_x: 是否水平翻转
+        :param flip_y: 是否垂直翻转
+        """
+        # 计算实际绘制位置
+        draw_x = x
+        draw_y = y
+        
+        # 绘制装饰性曲线/角图案
+        # 简单优雅的角落装饰 - 两条弧线
+        import math
+        
+        # 外层弧线
+        for i in range(size // 2):
+            ratio = i / (size // 2)
+            arc_color = (
+                int(color[0] * (0.7 + 0.3 * ratio)),
+                int(color[1] * (0.7 + 0.3 * ratio)),
+                int(color[2] * (0.7 + 0.3 * ratio))
+            )
+            
+            # 根据翻转调整绘制位置
+            cx = draw_x + (size if flip_x else 0)
+            cy = draw_y + (size if flip_y else 0)
+            radius = size - i
+            
+            # 绘制四分之一圆
+            start_angle = 0
+            if flip_x:
+                start_angle += math.pi
+            if flip_y:
+                start_angle += math.pi / 2
+            
+            # 使用多边形模拟弧线
+            num_points = 12
+            points = []
+            for j in range(num_points + 1):
+                angle = start_angle + (math.pi / 2) * (j / num_points)
+                px = cx + math.cos(angle) * radius
+                py = cy + math.sin(angle) * radius
+                points.append((px, py))
+            
+            if len(points) >= 3:
+                pygame.draw.lines(surface, arc_color, False, points, 1)
     
     def _draw_property(self, surface: pygame.Surface, property_id: int, 
                        players: List[Player], fonts: Dict[str, pygame.font.Font]) -> None:
@@ -524,89 +615,145 @@ class BoardManager:
             # 建筑等级名称
             building_names = ["", "小屋", "楼房", "大厦", "酒店"]
             
+            # 根据边的方向确定建筑位置
+            side = pos_data["side"]
+            is_vertical = side in ["left", "right"]
+            
             if building_level == 4:
-                # 豪华酒店 - 大型红色正方形带"★"
-                hotel_size = 18
-                hotel_rect = pygame.Rect(rect.centerx - hotel_size//2, 
-                                         rect.centery - hotel_size//2,
-                                         hotel_size, hotel_size)
-                pygame.draw.rect(surface, RED, hotel_rect)
-                pygame.draw.rect(surface, (150, 0, 0), hotel_rect, width=2)
+                # 豪华酒店 - 更形象的建筑设计
+                hotel_width = 22
+                hotel_height = 24
                 
-                # 绘制星号或"H"
-                font = fonts.get("medium", pygame.font.Font(None, 16))
-                Helpers.draw_text(surface, "★", font, WHITE, 
-                                 rect.centerx, rect.centery, center=True)
+                # 确定酒店位置
+                if is_vertical:
+                    hotel_x = rect.centerx - hotel_width // 2
+                    hotel_y = rect.centery - hotel_height // 2
+                else:
+                    hotel_x = rect.centerx - hotel_width // 2
+                    hotel_y = rect.bottom - hotel_height - 5
+                
+                # 绘制酒店主体（金色/红色豪华风格）
+                hotel_rect = pygame.Rect(hotel_x, hotel_y, hotel_width, hotel_height)
+                pygame.draw.rect(surface, (220, 50, 50), hotel_rect, border_radius=2)
+                pygame.draw.rect(surface, (150, 30, 30), hotel_rect, width=2, border_radius=2)
+                
+                # 绘制屋顶（装饰性）
+                roof_height = 6
+                roof_rect = pygame.Rect(hotel_x - 2, hotel_y - roof_height, hotel_width + 4, roof_height)
+                pygame.draw.rect(surface, (180, 40, 40), roof_rect)
+                pygame.draw.rect(surface, (120, 20, 20), roof_rect, width=1)
+                
+                # 绘制窗户（3层）
+                window_color = (255, 255, 200)
+                for row in range(3):
+                    row_y = hotel_y + 6 + row * 6
+                    pygame.draw.rect(surface, window_color, 
+                                   (hotel_x + 3, row_y, 4, 3))
+                    pygame.draw.rect(surface, window_color, 
+                                   (hotel_x + 9, row_y, 4, 3))
+                    pygame.draw.rect(surface, window_color, 
+                                   (hotel_x + 15, row_y, 4, 3))
+                
+                # 绘制星星标志
+                font = fonts.get("small", pygame.font.Font(None, 14))
+                Helpers.draw_text(surface, "★", font, GOLD, 
+                                 hotel_x + hotel_width // 2, hotel_y - 3, center=True)
+                
             else:
-                # 普通建筑 - 用不同颜色和形状区分
-                colors = [
-                    None,                    # 0级 - 无建筑
-                    (0, 180, 0),             # 1级 - 小屋：绿色圆形
-                    (0, 140, 200),           # 2级 - 楼房：蓝色方形
-                    (200, 100, 0),           # 3级 - 大厦：橙色方形
+                # 普通建筑 - 更形象的房子形状
+                # 颜色配置
+                building_configs = [
+                    None,  # 0级
+                    {"wall_color": (120, 200, 120), "roof_color": (80, 150, 80), 
+                     "width": 16, "height": 14, "windows": 1},  # 1级 - 小屋
+                    {"wall_color": (100, 160, 220), "roof_color": (70, 120, 180), 
+                     "width": 14, "height": 16, "windows": 2},  # 2级 - 楼房
+                    {"wall_color": (220, 140, 60), "roof_color": (180, 100, 30), 
+                     "width": 14, "height": 18, "windows": 3},  # 3级 - 大厦
                 ]
                 
-                color = colors[building_level]
+                config = building_configs[building_level]
                 
-                # 根据边的方向确定建筑位置
-                side = pos_data["side"]
-                is_vertical = side in ["left", "right"]
+                # 确定建筑排列
+                house_width = config["width"]
+                house_height = config["height"]
+                spacing = 4
                 
-                # 每个建筑的大小
-                house_size = 14
-                
-                # 根据建筑等级排列
                 if is_vertical:
                     # 垂直格子：横向排列
-                    total_width = building_level * house_size + (building_level - 1) * 3
+                    total_width = building_level * house_width + (building_level - 1) * spacing
                     start_x = rect.centerx - total_width // 2
-                    
-                    for i in range(building_level):
-                        x = start_x + i * (house_size + 3)
-                        y = rect.centery - house_size // 2
-                        
-                        if building_level == 1:
-                            # 小屋：圆形
-                            pygame.draw.circle(surface, color, (x + house_size//2, y + house_size//2), house_size//2)
-                            pygame.draw.circle(surface, BLACK, (x + house_size//2, y + house_size//2), house_size//2, width=1)
-                        else:
-                            # 楼房/大厦：方形
-                            house_rect = pygame.Rect(x, y, house_size, house_size)
-                            pygame.draw.rect(surface, color, house_rect)
-                            pygame.draw.rect(surface, BLACK, house_rect, width=1)
+                    base_y = rect.centery - house_height // 2
                 else:
                     # 水平格子：横向排列
-                    total_width = building_level * house_size + (building_level - 1) * 3
+                    total_width = building_level * house_width + (building_level - 1) * spacing
                     start_x = rect.centerx - total_width // 2
-                    
-                    for i in range(building_level):
-                        x = start_x + i * (house_size + 3)
-                        y = rect.bottom - house_size - 8
-                        
-                        if building_level == 1:
-                            # 小屋：圆形
-                            pygame.draw.circle(surface, color, (x + house_size//2, y + house_size//2), house_size//2)
-                            pygame.draw.circle(surface, BLACK, (x + house_size//2, y + house_size//2), house_size//2, width=1)
-                        else:
-                            # 楼房/大厦：方形
-                            house_rect = pygame.Rect(x, y, house_size, house_size)
-                            pygame.draw.rect(surface, color, house_rect)
-                            pygame.draw.rect(surface, BLACK, house_rect, width=1)
+                    base_y = rect.bottom - house_height - 6
                 
-                # 显示建筑等级数字
-                if building_level > 0:
-                    font = fonts.get("small", pygame.font.Font(None, 10))
-                    level_text = building_names[building_level]
-                    # 在颜色条附近显示建筑等级
-                    if is_vertical:
-                        text_y = rect.y + 15 if side == "right" else rect.y + 15
-                    else:
-                        text_y = rect.y + 15
+                # 绘制每个建筑
+                for i in range(building_level):
+                    house_x = start_x + i * (house_width + spacing)
+                    house_y = base_y
                     
-                    # 只在空白处显示
-                    if not district_color:
-                        Helpers.draw_text(surface, level_text, font, DARK_GRAY,
-                                         rect.centerx, text_y, center=True)
+                    # 绘制屋顶（三角形/梯形）
+                    roof_height = 5
+                    if building_level == 1:
+                        # 小屋：三角形屋顶
+                        roof_points = [
+                            (house_x, house_y + roof_height),
+                            (house_x + house_width // 2, house_y - 2),
+                            (house_x + house_width, house_y + roof_height)
+                        ]
+                        pygame.draw.polygon(surface, config["roof_color"], roof_points)
+                        pygame.draw.polygon(surface, (50, 50, 50), roof_points, width=1)
+                    else:
+                        # 楼房/大厦：平顶或小斜坡
+                        roof_rect = pygame.Rect(house_x - 1, house_y - 2, house_width + 2, 3)
+                        pygame.draw.rect(surface, config["roof_color"], roof_rect)
+                    
+                    # 绘制墙壁主体
+                    wall_rect = pygame.Rect(house_x, house_y + roof_height, 
+                                            house_width, house_height - roof_height)
+                    pygame.draw.rect(surface, config["wall_color"], wall_rect)
+                    pygame.draw.rect(surface, (50, 50, 50), wall_rect, width=1)
+                    
+                    # 绘制窗户
+                    window_color = (255, 255, 200)
+                    window_width = 3
+                    window_height = 3
+                    
+                    if building_level == 1:
+                        # 小屋：1个门+1个窗户
+                        # 门
+                        pygame.draw.rect(surface, (100, 60, 30), 
+                                       (house_x + house_width // 2 - 2, 
+                                        house_y + roof_height + 3, 4, house_height - roof_height - 3))
+                        # 窗户
+                        pygame.draw.rect(surface, window_color, 
+                                       (house_x + 2, house_y + roof_height + 4, 3, 3))
+                    else:
+                        # 楼房/大厦：多层窗户
+                        num_windows = config["windows"]
+                        for row in range(num_windows):
+                            row_y = house_y + roof_height + 2 + row * 5
+                            # 左窗户
+                            pygame.draw.rect(surface, window_color, 
+                                           (house_x + 2, row_y, window_width, window_height))
+                            # 右窗户
+                            pygame.draw.rect(surface, window_color, 
+                                           (house_x + house_width - 2 - window_width, row_y, 
+                                            window_width, window_height))
+                
+                # 显示建筑等级数字（如果有空间）
+                if building_level > 0 and not district_color:
+                    font = fonts.get("small", pygame.font.Font(None, 9))
+                    level_text = building_names[building_level]
+                    if is_vertical:
+                        text_y = rect.y + 12
+                    else:
+                        text_y = rect.y + 12
+                    Helpers.draw_text(surface, level_text, font, DARK_GRAY,
+                                     rect.centerx, text_y, center=True)
         
         # 绘制地块名称
         font = fonts.get("small", pygame.font.Font(None, 14))

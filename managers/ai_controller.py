@@ -139,12 +139,8 @@ class AIController:
         if current_level >= 4:
             return False
         
-        # 检查是否垄断了街区（必须垄断才能升级）
+        # 获取地产数据
         property_data = self.board_manager.get_property_data(property_id)
-        district = property_data.get("district")
-        if district:
-            if not self.board_manager.is_district_monopolized(district, player.player_id):
-                return False
         
         # 计算升级费用
         upgrade_cost = self.board_manager.calculate_upgrade_cost(property_id)

@@ -11,7 +11,7 @@ from models.player import Player, PlayerType
 from managers import (
     BoardManager, DiceManager, CardManager, 
     BankSystem, ItemManager, AIController,
-    CardType, AIActionType
+    CardType, AIActionType, TradeManager, TradeOffer, TradeStatus
 )
 from ui import UIManager, UIState
 from utils.helpers import Helpers
@@ -29,6 +29,9 @@ class GamePhase(Enum):
     CARD_DISPLAY = "card_display"    # 显示卡牌
     BANKRUPTCY = "bankruptcy"        # 破产处理
     VICTORY = "victory"              # 胜利
+    TRADE_INITIATING = "trade_initiating"    # 发起交易中
+    TRADE_WAITING = "trade_waiting"          # 等待交易回应
+    TRADE_INCOMING = "trade_incoming"        # 收到交易报价
 
 
 class GameCore:
@@ -65,6 +68,7 @@ class GameCore:
         self.card_manager = CardManager()
         self.bank_system = BankSystem()
         self.item_manager = ItemManager()
+        self.trade_manager = TradeManager()
         self.ai_controller: Optional[AIController] = None
         
         # UI管理器
@@ -108,6 +112,8 @@ class GameCore:
                 button.callback = self._roll_dice_action
             elif button.text == "结束回合":
                 button.callback = self._end_turn_action
+            elif button.text == "发起交易":
+                button.callback = self._start_trade_action
             elif button.text == "存款":
                 button.callback = self._deposit_action
             elif button.text == "取款":
@@ -183,6 +189,7 @@ class GameCore:
         self.card_manager = CardManager()
         self.bank_system = BankSystem()
         self.item_manager = ItemManager()
+        self.trade_manager = TradeManager()
         self.ai_controller = AIController(
             self.board_manager,
             self.bank_system,
@@ -497,13 +504,6 @@ class GameCore:
             self._add_message(f"{name} 已达最高建筑等级", CYAN)
             self.current_phase = GamePhase.WAITING
             return
-        
-        # 检查是否垄断了整个街区（需要垄断才能升级）
-        if district:
-            if not self.board_manager.is_district_monopolized(district, player.player_id):
-                self._add_message(f"{player.name} 回到自己的地产 {name}（需垄断整个街区才能升级）", CYAN)
-                self.current_phase = GamePhase.WAITING
-                return
         
         # 计算升级费用
         next_level = building_level + 1
@@ -821,12 +821,248 @@ class GameCore:
     # ==================== UI动作回调 ====================
     
     def _start_new_game(self) -> None:
-        """开始新游戏"""
-        # 简化：默认2个玩家，1个人1个AI
-        self.start_game(
-            num_players=2,
-            player_types=[PlayerType.HUMAN, PlayerType.AI_HARD]
+        """开始新游戏 - 进入玩家选择界面"""
+        self.ui_manager.current_state = UIState.PLAYER_SELECT
+        self.ui_manager.create_player_select_buttons()
+        
+        # 设置玩家选择界面按钮回调
+        for button in self.ui_manager.buttons["player_select"]:
+            if button.text == "开始游戏":
+                button.callback = self._confirm_player_select
+            elif button.text == "返回主菜单":
+                button.callback = self._back_to_menu
+    
+    def _confirm_player_select(self) -> None:
+        """确认玩家选择并开始游戏"""
+        if not hasattr(self.ui_manager, 'player_configs') or not self.ui_manager.player_configs:
+            self._add_message("请先选择玩家人数！", RED)
+            return
+        
+        configs = self.ui_manager.player_configs
+        num_players = len(configs)
+        
+        # 创建玩家类型列表
+        player_types = []
+        for config in configs:
+            if config.get("is_ai", False):
+                difficulty = config.get("ai_difficulty", "hard")
+                if difficulty == "hard":
+                    player_types.append(PlayerType.AI_HARD)
+                else:
+                    player_types.append(PlayerType.AI_EASY)
+            else:
+                player_types.append(PlayerType.HUMAN)
+        
+        # 开始游戏
+        self.start_game(num_players=num_players, player_types=player_types)
+    
+    def _back_to_menu(self) -> None:
+        """返回主菜单"""
+        self.ui_manager.current_state = UIState.MAIN_MENU
+    
+    # ==================== 交易系统 ====================
+    
+    def _start_trade_action(self) -> None:
+        """开始交易动作"""
+        current_player = self.players[self.current_player_idx]
+        
+        # 检查是否是AI玩家
+        if current_player.is_ai():
+            self._add_message("AI玩家不能手动发起交易", RED)
+            return
+        
+        # 检查是否有其他玩家
+        other_players = [p for p in self.players if p.player_id != current_player.player_id and not p.is_bankrupt]
+        if not other_players:
+            self._add_message("没有可交易的玩家", ORANGE)
+            return
+        
+        # 初始化交易UI
+        self.current_phase = GamePhase.TRADE_INITIATING
+        self.ui_manager.init_trade_ui(self.players, self.current_player_idx)
+        self._add_message("请选择交易对象", CYAN)
+    
+    def _handle_trade_click(self, mouse_pos: Tuple[int, int]) -> None:
+        """
+        处理交易界面的点击
+        :param mouse_pos: 鼠标位置
+        """
+        result = self.ui_manager.handle_trade_click(mouse_pos)
+        
+        if result == "cancel":
+            self._cancel_trade()
+        elif result == "send_offer":
+            self._send_trade_offer()
+        elif result == "accept":
+            self._accept_incoming_trade()
+        elif result == "reject":
+            self._reject_incoming_trade()
+        elif result == "counter":
+            self._start_counter_offer()
+    
+    def _send_trade_offer(self) -> None:
+        """发送交易报价"""
+        # 从UI获取选中的物品
+        offer_props = self.ui_manager.selected_offer_props
+        offer_gold = self.ui_manager.selected_offer_gold
+        request_props = self.ui_manager.selected_request_props
+        request_gold = self.ui_manager.selected_request_gold
+        
+        # 检查是否有实际交易内容
+        has_offer = len(offer_props) > 0 or offer_gold > 0
+        has_request = len(request_props) > 0 or request_gold > 0
+        
+        if not has_offer and not has_request:
+            self._add_message("请选择交易内容", ORANGE)
+            return
+        
+        # 创建交易报价
+        current_player = self.players[self.current_player_idx]
+        target_player = self.players[self.ui_manager.trade_target_idx]
+        
+        trade = TradeOffer(current_player.player_id, target_player.player_id)
+        trade.offer_properties = offer_props.copy()
+        trade.offer_gold = offer_gold
+        trade.request_properties = request_props.copy()
+        trade.request_gold = request_gold
+        
+        # 验证交易
+        valid, message = trade.is_valid(current_player, target_player)
+        if not valid:
+            self._add_message(message, RED)
+            return
+        
+        # 保存交易
+        self.trade_manager.active_trade = trade
+        self.ui_manager.trade_offer = trade
+        
+        # 如果目标是AI，立即评估
+        if target_player.is_ai():
+            self._add_message(f"向 {target_player.name} 发送交易报价...", CYAN)
+            self.current_phase = GamePhase.TRADE_WAITING
+            
+            # AI评估交易
+            pygame.time.wait(500)  # 模拟思考时间
+            
+            accept, reason = self.trade_manager.ai_evaluate_trade(
+                target_player, trade, self.players
+            )
+            
+            if accept:
+                # 执行交易
+                success, message = trade.execute(current_player, target_player)
+                if success:
+                    # 更新棋盘管理器的所有者信息
+                    for prop_id in trade.offer_properties:
+                        self.board_manager.set_owner(prop_id, target_player.player_id)
+                    for prop_id in trade.request_properties:
+                        self.board_manager.set_owner(prop_id, current_player.player_id)
+                    
+                    self._add_message(f"交易成功！{trade.get_description()}", GREEN)
+                else:
+                    self._add_message(f"交易失败: {message}", RED)
+            else:
+                self._add_message(f"{target_player.name} 拒绝了交易: {reason}", ORANGE)
+            
+            self.current_phase = GamePhase.WAITING
+            self.trade_manager.active_trade = None
+        else:
+            # 人类玩家，显示等待回应
+            self.current_phase = GamePhase.TRADE_WAITING
+            self._add_message(f"等待 {target_player.name} 回应...", CYAN)
+    
+    def _cancel_trade(self) -> None:
+        """取消交易"""
+        self.current_phase = GamePhase.WAITING
+        self.trade_manager.active_trade = None
+        self._add_message("交易已取消", ORANGE)
+    
+    def _accept_incoming_trade(self) -> None:
+        """接受收到的交易报价"""
+        if not self.trade_manager.has_active_trade():
+            return
+        
+        trade = self.trade_manager.get_active_trade()
+        initiator = self.players[trade.initiator_id]
+        target = self.players[trade.target_id]
+        
+        success, message = trade.execute(initiator, target)
+        
+        if success:
+            # 更新棋盘管理器的所有者信息
+            for prop_id in trade.offer_properties:
+                self.board_manager.set_owner(prop_id, target.player_id)
+            for prop_id in trade.request_properties:
+                self.board_manager.set_owner(prop_id, initiator.player_id)
+            
+            self._add_message(f"交易成功！{trade.get_description()}", GREEN)
+        else:
+            self._add_message(f"交易失败: {message}", RED)
+        
+        self.current_phase = GamePhase.WAITING
+        self.trade_manager.active_trade = None
+    
+    def _reject_incoming_trade(self) -> None:
+        """拒绝收到的交易报价"""
+        trade = self.trade_manager.get_active_trade()
+        if trade:
+            initiator = self.players[trade.initiator_id]
+            self._add_message(f"拒绝了 {initiator.name} 的交易报价", ORANGE)
+        
+        self.current_phase = GamePhase.WAITING
+        self.trade_manager.active_trade = None
+    
+    def _start_counter_offer(self) -> None:
+        """开始还价"""
+        # 简化：取消当前交易，让玩家重新发起
+        self._add_message("还价功能暂未实现，交易已取消", ORANGE)
+        self.current_phase = GamePhase.WAITING
+        self.trade_manager.active_trade = None
+    
+    def _check_ai_trade_initiation(self) -> None:
+        """检查AI是否想要发起交易"""
+        current_player = self.players[self.current_player_idx]
+        
+        if not current_player.is_ai() or current_player.is_bankrupt:
+            return
+        
+        # 检查AI是否想要交易
+        wants_trade, target_idx = self.trade_manager.ai_wants_to_trade(
+            current_player, self.players, self.turn_number
         )
+        
+        if wants_trade and target_idx >= 0:
+            target_player = self.players[target_idx]
+            
+            # 生成交易报价
+            trade = self.trade_manager.generate_ai_trade_offer(current_player, target_player)
+            
+            if trade:
+                # 验证交易
+                valid, message = trade.is_valid(current_player, target_player)
+                if valid:
+                    # 如果目标是人类玩家，显示交易界面
+                    if not target_player.is_ai():
+                        self.trade_manager.active_trade = trade
+                        self.current_phase = GamePhase.TRADE_INCOMING
+                        
+                        # 初始化交易UI显示
+                        self.ui_manager.init_trade_ui(self.players, target_idx)
+                        self.ui_manager.trade_phase = "incoming_trade"
+                        self.ui_manager.trade_initiator_idx = current_player.player_id
+                        self.ui_manager.trade_offer = trade
+                        
+                        self._add_message(f"{current_player.name} 向你发起交易！", ORANGE)
+                    else:
+                        # AI与AI之间的交易，直接评估
+                        accept, reason = self.trade_manager.ai_evaluate_trade(
+                            target_player, trade, self.players
+                        )
+                        
+                        if accept:
+                            success, message = trade.execute(current_player, target_player)
+                            if success:
+                                self._add_message(f"AI交易成功: {trade.get_description()}", GREEN)
     
     def _load_game(self) -> None:
         """读取存档"""
@@ -996,6 +1232,13 @@ class GameCore:
                     self.confirm_card()
                     return True
             
+            # 交易界面点击
+            if self.current_phase in [GamePhase.TRADE_INITIATING, 
+                                       GamePhase.TRADE_WAITING, 
+                                       GamePhase.TRADE_INCOMING]:
+                self._handle_trade_click(event.pos)
+                return True
+            
             if self.current_phase == GamePhase.VICTORY:
                 # 胜利界面点击任意位置返回主菜单
                 self._return_to_menu_action()
@@ -1054,6 +1297,10 @@ class GameCore:
         if current_player.is_ai() and not current_player.is_bankrupt:
             self.process_ai_turn()
         
+        # 检查AI是否想要发起交易（当阶段为WAITING时）
+        if self.current_phase == GamePhase.WAITING:
+            self._check_ai_trade_initiation()
+        
         # 更新按钮状态
         self._update_button_states()
     
@@ -1066,6 +1313,9 @@ class GameCore:
         """
         if self.ui_manager.current_state == UIState.MAIN_MENU:
             self.ui_manager.draw_main_menu(surface)
+        
+        elif self.ui_manager.current_state == UIState.PLAYER_SELECT:
+            self.ui_manager.draw_player_select(surface)
         
         elif self.ui_manager.current_state == UIState.GAMEPLAY:
             # 准备购买数据（如果在购买阶段）
@@ -1108,6 +1358,12 @@ class GameCore:
                 self.current_player_idx, self.turn_number,
                 buy_property_data, upgrade_property_data
             )
+            
+            # 绘制交易界面（如果在交易阶段）
+            if self.current_phase in [GamePhase.TRADE_INITIATING, 
+                                       GamePhase.TRADE_WAITING, 
+                                       GamePhase.TRADE_INCOMING]:
+                self.ui_manager.draw_trade_interface(surface)
         
         elif self.ui_manager.current_state == UIState.PAUSE:
             # 先绘制游戏背景
