@@ -34,17 +34,26 @@ class DiceManager:
         # 遥控骰子支持
         self.remote_dice_target = None  # 遥控骰子目标点数
     
-    def roll(self, fixed_values: Optional[Tuple[int, int]] = None) -> Tuple[int, int, bool]:
+    def roll(self, fixed_values: Optional[Tuple[int, int]] = None, 
+             dice_bias: Any = 0) -> Tuple[int, int, bool]:
         """
         掷骰子
         :param fixed_values: 固定值（用于遥控骰子）
+        :param dice_bias: 骰子偏差类型（'low'表示低点数, 'random_offset'表示随机偏移）
         :return: (骰子1, 骰子2, 是否为双倍)
         """
         if fixed_values:
             self.dice1_value, self.dice2_value = fixed_values
         else:
-            self.dice1_value = random.randint(1, 6)
-            self.dice2_value = random.randint(1, 6)
+            # 根据偏差类型生成骰子值
+            if dice_bias == "low":
+                # 雨天：低点数概率更高
+                self.dice1_value = self._roll_low_dice()
+                self.dice2_value = self._roll_low_dice()
+            else:
+                # 正常掷骰子
+                self.dice1_value = random.randint(1, 6)
+                self.dice2_value = random.randint(1, 6)
         
         is_double = self.dice1_value == self.dice2_value
         
@@ -60,6 +69,41 @@ class DiceManager:
         self.start_roll_animation()
         
         return (self.dice1_value, self.dice2_value, is_double)
+    
+    def _roll_low_dice(self) -> int:
+        """
+        掷低点数骰子（雨天效果）
+        低点数（1-3）概率更高，高点数（5-6）概率降低
+        :return: 骰子值（1-6）
+        """
+        # 权重：低点数权重更高
+        # 1: 25%, 2: 25%, 3: 20%, 4: 15%, 5: 10%, 6: 5%
+        weights = [5, 5, 4, 3, 2, 1]
+        total = sum(weights)
+        rand_val = random.randint(1, total)
+        
+        current_sum = 0
+        for i, weight in enumerate(weights):
+            current_sum += weight
+            if rand_val <= current_sum:
+                return i + 1
+        
+        return 1  # 默认返回1
+    
+    def apply_random_offset(self, steps: int) -> int:
+        """
+        应用随机偏移（大雾效果）
+        :param steps: 原始步数
+        :return: 偏移后的步数（最少1步，最多12步）
+        """
+        # 50%概率偏移
+        if random.random() < 0.5:
+            # 随机+1或-1
+            offset = random.choice([-1, 1])
+            new_steps = steps + offset
+            # 确保步数在合理范围内（最少1步，最多12步）
+            return max(1, min(12, new_steps))
+        return steps
     
     def start_roll_animation(self) -> None:
         """开始掷骰子动画"""

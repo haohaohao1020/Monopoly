@@ -180,3 +180,116 @@ FONT_SMALL = 16
 FONT_MEDIUM = 20
 FONT_LARGE = 28
 FONT_TITLE = 36
+
+# ==================== 天气系统配置 ====================
+class WeatherType:
+    """天气类型"""
+    SUNNY = "sunny"        # 晴天
+    RAINY = "rainy"        # 雨天
+    FOGGY = "foggy"        # 大雾
+    BLIZZARD = "blizzard"  # 暴风雪
+
+# 天气配置
+WEATHER_CONFIG = {
+    WeatherType.SUNNY: {
+        "name": "晴天",
+        "description": "风和日丽，万物复苏",
+        "bg_color": (255, 248, 220),        # 暖黄色调
+        "text_color": (139, 69, 19),          # 棕色
+        "icon": "☀️",
+        "min_duration": 2,
+        "max_duration": 5,
+        "effects": {
+            "dice_bias": 0,        # 无骰子偏差
+            "rent_multiplier": 1.0,  # 过路费无变化
+            "property_cost_multiplier": 1.0,  # 购买费用无变化
+            "item_fail_chance": 0,  # 道具不会失效
+            "skip_turn": False,     # 不跳过回合
+        }
+    },
+    WeatherType.RAINY: {
+        "name": "雨天",
+        "description": "阴雨绵绵，行动迟缓",
+        "bg_color": (173, 216, 230),        # 浅蓝色
+        "text_color": (0, 0, 139),            # 深蓝色
+        "icon": "🌧️",
+        "min_duration": 2,
+        "max_duration": 4,
+        "effects": {
+            "dice_bias": "low",                # 骰子点数偏小
+            "rent_multiplier": 1.2,            # 过路费上涨20%
+            "property_cost_multiplier": 1.15,  # 购买/升级费用上涨15%
+            "item_fail_chance": 0,             # 道具不会失效
+            "skip_turn": False,                 # 不跳过回合
+        }
+    },
+    WeatherType.FOGGY: {
+        "name": "大雾",
+        "description": "迷雾重重，视野受限",
+        "bg_color": (211, 211, 211),        # 浅灰色
+        "text_color": (47, 79, 79),            # 深灰色
+        "icon": "🌫️",
+        "min_duration": 2,
+        "max_duration": 4,
+        "effects": {
+            "dice_bias": "random_offset",      # 随机±1格
+            "rent_multiplier": 0.8,             # 过路费降低20%
+            "property_cost_multiplier": 1.0,    # 购买费用无变化
+            "item_fail_chance": 0.25,           # 25%道具失效概率
+            "skip_turn": False,                  # 不跳过回合
+        }
+    },
+    WeatherType.BLIZZARD: {
+        "name": "暴风雪",
+        "description": "风雪交加，寸步难行",
+        "bg_color": (240, 248, 255),        # 灰白色
+        "text_color": (25, 25, 112),           # 深蓝色
+        "icon": "❄️",
+        "min_duration": 1,
+        "max_duration": 2,
+        "effects": {
+            "dice_bias": 0,
+            "rent_multiplier": 1.0,
+            "property_cost_multiplier": 1.0,
+            "item_fail_chance": 0,
+            "skip_turn": True,                   # 全员跳过一回合
+        }
+    }
+}
+
+# 天气触发概率（每回合结束时检查）
+WEATHER_CHANGE_PROBABILITY = 0.3  # 30%概率更换天气
+
+# 各天气初始权重（用于首次随机）
+WEATHER_INITIAL_WEIGHTS = {
+    WeatherType.SUNNY: 40,    # 晴天概率最高
+    WeatherType.RAINY: 25,
+    WeatherType.FOGGY: 25,
+    WeatherType.BLIZZARD: 10,  # 暴风雪概率最低
+}
+
+# ==================== 全局事件系统配置 ====================
+class EventType:
+    """全局事件类型"""
+    FESTIVAL = "festival"  # 节日Buff
+
+# 节日配置
+FESTIVAL_CONFIG = {
+    "name": "狂欢节",
+    "description": "全民狂欢，好运连连！",
+    "bg_color": (255, 215, 0),      # 金色
+    "text_color": (178, 34, 34),     # 火砖红
+    "icon": "🎉",
+    "duration": 3,                    # 持续3回合
+    "effects": {
+        "rent_multiplier": 2.0,       # 过路费翻倍
+        "item_discount": 0.7,         # 道具7折
+        "fate_card_good_chance": 0.8, # 命运卡80%是好事件
+    }
+}
+
+# 事件触发概率
+EVENT_TRIGGER_PROBABILITY = 0.1   # 每回合10%概率触发事件
+
+# 不能与其他事件叠加的天气
+NON_STACKABLE_WEATHERS = [WeatherType.BLIZZARD]

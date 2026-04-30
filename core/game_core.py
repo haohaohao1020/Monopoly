@@ -11,7 +11,8 @@ from models.player import Player, PlayerType
 from managers import (
     BoardManager, DiceManager, CardManager, 
     BankSystem, ItemManager, AIController,
-    CardType, AIActionType, TradeManager, TradeOffer, TradeStatus
+    CardType, AIActionType, TradeManager, TradeOffer, TradeStatus,
+    WeatherManager, EventManager
 )
 from ui import UIManager, UIState
 from utils.helpers import Helpers
@@ -70,6 +71,10 @@ class GameCore:
         self.item_manager = ItemManager()
         self.trade_manager = TradeManager()
         self.ai_controller: Optional[AIController] = None
+        
+        # 天气和事件管理器
+        self.weather_manager = WeatherManager()
+        self.event_manager = EventManager()
         
         # UI管理器
         self.ui_manager = UIManager(screen_width, screen_height)
@@ -196,6 +201,10 @@ class GameCore:
             self.item_manager
         )
         
+        # 重置天气和事件管理器
+        self.weather_manager = WeatherManager()
+        self.event_manager = EventManager()
+        
         # 设置UI状态
         self.ui_manager.current_state = UIState.GAMEPLAY
         
@@ -211,6 +220,9 @@ class GameCore:
         if self.current_player_idx >= len(self.players):
             self.current_player_idx = 0
             self.turn_number += 1
+            
+            # 新回合开始时检查事件触发
+            self._check_event_trigger()
         
         current_player = self.players[self.current_player_idx]
         
@@ -220,6 +232,15 @@ class GameCore:
             if self.current_player_idx == 0:
                 self.turn_number += 1
             current_player = self.players[self.current_player_idx]
+        
+        # 检查暴风雪天气 - 全员跳过回合
+        if self.weather_manager.should_skip_turn():
+            self._add_message(f"暴风雪来袭！所有玩家本回合无法行动", RED)
+            # 直接结束回合
+            current_player.has_rolled = True
+            self.current_phase = GamePhase.WAITING
+            self._end_turn()
+            return
         
         current_player.start_turn()
         
@@ -293,6 +314,9 @@ class GameCore:
         current_player = self.players[self.current_player_idx]
         current_player.end_turn()
         
+        # 检查天气变化（在回合结束时）
+        self._check_weather_change()
+        
         # 切换到下一个玩家
         self.current_player_idx = (self.current_player_idx + 1) % len(self.players)
         
@@ -302,6 +326,39 @@ class GameCore:
         
         # 开始新回合
         self._start_turn()
+    
+    def _check_weather_change(self) -> None:
+        """检查天气变化"""
+        changed, old_weather, new_weather = self.weather_manager.check_weather_change()
+        
+        if changed:
+            old_name = WEATHER_CONFIG.get(old_weather, {}).get("name", "未知")
+            new_config = WEATHER_CONFIG.get(new_weather, {})
+            new_name = new_config.get("name", "未知")
+            new_desc = new_config.get("description", "")
+            
+            self._add_message(f"天气变化: {old_name} → {new_name}", CYAN)
+            if new_desc:
+                self._add_message(new_desc, YELLOW)
+    
+    def _check_event_trigger(self) -> None:
+        """检查事件触发（节日等）"""
+        triggered, event_type = self.event_manager.check_event_trigger(self.weather_manager)
+        
+        if triggered and event_type is not None:
+            # 新事件触发
+            event_config = self.event_manager.get_event_config()
+            event_name = event_config.get("name", "未知事件")
+            event_desc = event_config.get("description", "")
+            
+            self._add_message(f"🎉 {event_name} 开始了！", GOLD)
+            if event_desc:
+                self._add_message(event_desc, YELLOW)
+        elif not triggered and event_type is not None:
+            # 事件结束
+            event_config = FESTIVAL_CONFIG
+            event_name = event_config.get("name", "未知事件")
+            self._add_message(f"{event_name} 结束了", ORANGE)
     
     # ==================== 骰子和移动 ====================
     
@@ -348,13 +405,32 @@ class GameCore:
                 self.dice_manager.dice2_value = dice2
                 self._add_message(f"{current_player.name} 使用遥控骰子: {dice1} + {dice2} = {remote_target}", CYAN)
             else:
-                # 正常掷骰子
-                dice1, dice2, is_double = self.dice_manager.roll()
-                self._add_message(f"{current_player.name} 掷出: {dice1} + {dice2} = {dice1 + dice2}", 
-                                 GOLD if is_double else WHITE)
+                # 获取天气偏差
+                dice_bias = self.weather_manager.get_dice_bias()
+                
+                # 掷骰子（考虑天气影响）
+                if dice_bias == "low":
+                    # 雨天：低点数模式
+                    dice1, dice2, is_double = self.dice_manager.roll(dice_bias="low")
+                    self._add_message(f"{current_player.name} 掷出: {dice1} + {dice2} = {dice1 + dice2} (雨天影响)", 
+                                     GOLD if is_double else WHITE)
+                else:
+                    # 正常掷骰子
+                    dice1, dice2, is_double = self.dice_manager.roll()
+                    self._add_message(f"{current_player.name} 掷出: {dice1} + {dice2} = {dice1 + dice2}", 
+                                     GOLD if is_double else WHITE)
             
             total = self.dice_manager.get_total()
             is_double = self.dice_manager.is_double()
+            
+            # 大雾天气：随机偏移±1格
+            if self.weather_manager.is_foggy():
+                original_total = total
+                total = self.dice_manager.apply_random_offset(total)
+                if total != original_total:
+                    offset = total - original_total
+                    offset_text = f"+{offset}" if offset > 0 else f"{offset}"
+                    self._add_message(f"大雾影响，步数{offset_text}: {original_total} → {total}", CYAN)
             
             # 处理双倍骰子
             if is_double:
@@ -481,8 +557,30 @@ class GameCore:
         :param position: 位置
         """
         property_data = self.board_manager.get_property_data(position)
-        price = property_data.get("price", 0)
+        base_price = property_data.get("price", 0)
         name = property_data.get("name", "")
+        
+        # 应用天气的购买费用倍数
+        cost_multiplier = self.weather_manager.get_property_cost_multiplier()
+        price = int(base_price * cost_multiplier)
+        
+        # 显示价格调整信息
+        if cost_multiplier != 1.0:
+            multiplier_info = f"购买价格调整 ×{cost_multiplier}: ¥{base_price} → ¥{price}"
+            if cost_multiplier > 1.0:
+                self._add_message(multiplier_info, ORANGE)
+            else:
+                self._add_message(multiplier_info, GREEN)
+        
+        # 保存当前事件数据（供confirm_buy_property使用）
+        self.current_event_data = {
+            "player": player,
+            "position": position,
+            "property_data": property_data,
+            "price": price,
+            "base_price": base_price,
+            "cost_multiplier": cost_multiplier,
+        }
         
         if player.is_ai():
             # AI决策
@@ -549,7 +647,19 @@ class GameCore:
         
         # 计算升级费用
         next_level = building_level + 1
-        upgrade_cost = int(base_price * BUILDING_COST_MULTIPLIER[next_level])
+        base_upgrade_cost = int(base_price * BUILDING_COST_MULTIPLIER[next_level])
+        
+        # 应用天气的升级费用倍数
+        cost_multiplier = self.weather_manager.get_property_cost_multiplier()
+        upgrade_cost = int(base_upgrade_cost * cost_multiplier)
+        
+        # 显示价格调整信息
+        if cost_multiplier != 1.0:
+            multiplier_info = f"升级费用调整 ×{cost_multiplier}: ¥{base_upgrade_cost} → ¥{upgrade_cost}"
+            if cost_multiplier > 1.0:
+                self._add_message(multiplier_info, ORANGE)
+            else:
+                self._add_message(multiplier_info, GREEN)
         
         # 建筑等级名称
         building_names = ["", "小屋", "楼房", "大厦", "酒店"]
@@ -578,7 +688,9 @@ class GameCore:
                 "property_data": property_data,
                 "building_level": building_level,
                 "upgrade_cost": upgrade_cost,
+                "base_upgrade_cost": base_upgrade_cost,
                 "next_building_name": next_building_name,
+                "cost_multiplier": cost_multiplier,
             }
             self._add_message(f"{name} 可升级为{next_building_name}，费用 ¥{upgrade_cost}，是否升级？", YELLOW)
     
@@ -631,8 +743,20 @@ class GameCore:
             self.current_phase = GamePhase.WAITING
             return
         
-        # 计算过路费
-        rent = self.board_manager.calculate_rent(position, player.player_id, self.players)
+        # 计算基础过路费
+        base_rent = self.board_manager.calculate_rent(position, player.player_id, self.players)
+        
+        # 应用天气和事件的过路费倍数
+        rent_multiplier = self.event_manager.get_combined_rent_multiplier(self.weather_manager)
+        rent = int(base_rent * rent_multiplier)
+        
+        # 显示倍数信息
+        if rent_multiplier != 1.0:
+            multiplier_info = f"过路费调整 ×{rent_multiplier}: ¥{base_rent} → ¥{rent}"
+            if rent_multiplier > 1.0:
+                self._add_message(multiplier_info, ORANGE)
+            else:
+                self._add_message(multiplier_info, GREEN)
         
         # 检查双倍收费卡
         if self.item_manager.check_double_rent(owner):
@@ -672,7 +796,13 @@ class GameCore:
         处理命运卡
         :param player: 玩家
         """
-        card = self.card_manager.draw_fate_card()
+        # 检查节日事件，应用好事件概率
+        good_chance = None
+        if self.event_manager.is_festival():
+            good_chance = self.event_manager.get_fate_card_good_chance()
+            self._add_message(f"节日期间，命运卡更可能是好事件！", YELLOW)
+        
+        card = self.card_manager.draw_fate_card(good_chance)
         self.current_phase = GamePhase.CARD_DISPLAY
         
         self._add_message(f"{player.name} 抽取命运卡", RED)

@@ -9,6 +9,8 @@ from models.player import Player
 from managers.board_manager import BoardManager
 from managers.dice_manager import DiceManager
 from managers.card_manager import CardManager
+from managers.weather_manager import WeatherManager
+from managers.event_manager import EventManager
 from utils.helpers import Helpers, AnimationManager
 
 
@@ -579,6 +581,8 @@ class UIManager:
                       board_manager: BoardManager, dice_manager: DiceManager,
                       card_manager: CardManager, current_player_idx: int,
                       turn_number: int,
+                      weather_manager: Optional[WeatherManager] = None,
+                      event_manager: Optional[EventManager] = None,
                       buy_property_data: Optional[Dict[str, Any]] = None,
                       upgrade_property_data: Optional[Dict[str, Any]] = None) -> None:
         """
@@ -590,11 +594,16 @@ class UIManager:
         :param card_manager: 卡牌管理器
         :param current_player_idx: 当前玩家索引
         :param turn_number: 当前回合数
+        :param weather_manager: 天气管理器
+        :param event_manager: 事件管理器
         :param buy_property_data: 购买地产数据（如果有）
         :param upgrade_property_data: 升级地产数据（如果有）
         """
         # 背景
         surface.fill((230, 230, 230))
+        
+        # 绘制天气和事件状态栏
+        self._draw_weather_event_status(surface, weather_manager, event_manager)
         
         # 绘制棋盘
         board_manager.draw_board(surface, players, self.fonts)
@@ -606,7 +615,7 @@ class UIManager:
         self._draw_player_tokens(surface, players, board_manager)
         
         # 绘制侧边信息面板
-        self._draw_sidebar(surface, players, current_player_idx, turn_number)
+        self._draw_sidebar(surface, players, current_player_idx, turn_number, weather_manager, event_manager)
         
         # 绘制骰子
         self._draw_dice(surface, dice_manager)
@@ -887,13 +896,17 @@ class UIManager:
                 surface.blit(number_surface, number_rect)
     
     def _draw_sidebar(self, surface: pygame.Surface, players: List[Player],
-                       current_player_idx: int, turn_number: int) -> None:
+                       current_player_idx: int, turn_number: int,
+                       weather_manager: Optional[WeatherManager] = None,
+                       event_manager: Optional[EventManager] = None) -> None:
         """
         绘制侧边信息面板
         :param surface: 绘制目标表面
         :param players: 玩家列表
         :param current_player_idx: 当前玩家索引
         :param turn_number: 当前回合数
+        :param weather_manager: 天气管理器
+        :param event_manager: 事件管理器
         """
         sidebar_rect = pygame.Rect(self.sidebar_x, self.sidebar_y, 
                                    self.sidebar_width, self.sidebar_height)
@@ -933,6 +946,147 @@ class UIManager:
             text_color = WHITE if sum(current_player.color) < 382 else BLACK
             Helpers.draw_text(surface, status_text, self.fonts["small"], text_color,
                              self.sidebar_x + self.sidebar_width // 2, y + 9, center=True)
+    
+    def _draw_weather_event_status(self, surface: pygame.Surface,
+                                    weather_manager: Optional[WeatherManager] = None,
+                                    event_manager: Optional[EventManager] = None) -> None:
+        """
+        绘制天气和事件状态栏（在界面顶部）
+        :param surface: 绘制目标表面
+        :param weather_manager: 天气管理器
+        :param event_manager: 事件管理器
+        """
+        if weather_manager is None and event_manager is None:
+            return
+        
+        # 状态栏高度
+        status_bar_height = 50
+        status_bar_rect = pygame.Rect(0, 0, self.screen_width, status_bar_height)
+        
+        # 绘制状态栏背景
+        pygame.draw.rect(surface, (245, 245, 250), status_bar_rect)
+        pygame.draw.line(surface, (180, 180, 200),
+                        (0, status_bar_height),
+                        (self.screen_width, status_bar_height), 2)
+        
+        # 计算状态栏布局
+        margin = 20
+        current_x = margin
+        
+        # ===== 1. 绘制天气状态 =====
+        if weather_manager:
+            weather_config = weather_manager.get_weather_config()
+            weather_name = weather_manager.get_weather_name()
+            weather_icon = weather_manager.get_weather_icon()
+            weather_remaining = weather_manager.get_remaining_turns()
+            bg_color, text_color = weather_manager.get_weather_colors()
+            
+            # 天气状态框
+            weather_width = 160
+            weather_rect = pygame.Rect(current_x, 5, weather_width, status_bar_height - 10)
+            
+            # 绘制天气背景色（根据天气类型）
+            pygame.draw.rect(surface, bg_color, weather_rect, border_radius=8)
+            pygame.draw.rect(surface, (100, 100, 120), weather_rect, width=2, border_radius=8)
+            
+            # 天气图标
+            icon_x = current_x + 15
+            icon_y = status_bar_height // 2
+            Helpers.draw_text(surface, weather_icon, self.fonts["large"], text_color,
+                             icon_x, icon_y, center=True)
+            
+            # 天气名称
+            name_x = current_x + 50
+            name_y = 12
+            Helpers.draw_text(surface, weather_name, self.fonts["medium"], text_color,
+                             name_x, name_y)
+            
+            # 剩余回合
+            remaining_y = 30
+            remaining_text = f"剩余 {weather_remaining} 回合"
+            Helpers.draw_text(surface, remaining_text, self.fonts["small"], text_color,
+                             name_x, remaining_y)
+            
+            current_x += weather_width + 15
+        
+        # ===== 2. 绘制事件状态（节日等）=====
+        if event_manager and event_manager.is_active():
+            event_config = event_manager.get_event_config()
+            event_name = event_config.get("name", "未知事件")
+            event_icon = event_config.get("icon", "🎪")
+            event_remaining = event_manager.get_remaining_turns()
+            
+            # 事件状态框
+            event_width = 160
+            event_rect = pygame.Rect(current_x, 5, event_width, status_bar_height - 10)
+            
+            # 绘制事件背景色（节日用金色）
+            event_bg_color = (255, 248, 200)
+            pygame.draw.rect(surface, event_bg_color, event_rect, border_radius=8)
+            pygame.draw.rect(surface, GOLD, event_rect, width=2, border_radius=8)
+            
+            # 事件图标
+            icon_x = current_x + 15
+            icon_y = status_bar_height // 2
+            Helpers.draw_text(surface, event_icon, self.fonts["large"], (180, 140, 0),
+                             icon_x, icon_y, center=True)
+            
+            # 事件名称
+            name_x = current_x + 50
+            name_y = 12
+            Helpers.draw_text(surface, event_name, self.fonts["medium"], (120, 90, 0),
+                             name_x, name_y)
+            
+            # 剩余回合
+            remaining_y = 30
+            remaining_text = f"剩余 {event_remaining} 回合"
+            Helpers.draw_text(surface, remaining_text, self.fonts["small"], (100, 80, 0),
+                             name_x, remaining_y)
+            
+            current_x += event_width + 15
+        
+        # ===== 3. 显示效果提示 =====
+        if weather_manager or event_manager:
+            # 显示天气和事件的效果提示
+            effect_x = current_x
+            effect_y = 12
+            
+            effect_lines = []
+            
+            if weather_manager:
+                weather_effects = weather_manager.get_weather_effects()
+                rent_mult = weather_effects.get("rent_multiplier", 1.0)
+                cost_mult = weather_effects.get("property_cost_multiplier", 1.0)
+                skip_turn = weather_effects.get("skip_turn", False)
+                
+                if skip_turn:
+                    effect_lines.append("⚠️ 全员暂停")
+                else:
+                    if rent_mult != 1.0:
+                        rent_text = f"过路费×{rent_mult}"
+                        effect_lines.append(rent_text)
+                    if cost_mult != 1.0:
+                        cost_text = f"购地费×{cost_mult}"
+                        effect_lines.append(cost_text)
+            
+            if event_manager and event_manager.is_active():
+                event_effects = event_manager.get_event_effects()
+                rent_mult = event_effects.get("rent_multiplier", 1.0)
+                item_discount = event_effects.get("item_discount", 1.0)
+                
+                if rent_mult != 1.0:
+                    rent_text = f"节日过路费×{rent_mult}"
+                    effect_lines.append(rent_text)
+                if item_discount != 1.0:
+                    discount = int((1 - item_discount) * 100)
+                    discount_text = f"道具{discount}折"
+                    effect_lines.append(discount_text)
+            
+            # 绘制效果提示
+            if effect_lines:
+                effect_text = " | ".join(effect_lines)
+                Helpers.draw_text(surface, effect_text, self.fonts["small"], (80, 80, 100),
+                                 effect_x, effect_y)
     
     def _draw_center_player_info(self, surface: pygame.Surface, players: List[Player],
                                   current_player_idx: int, turn_number: int) -> None:
@@ -1594,14 +1748,18 @@ class UIManager:
         Helpers.draw_text(surface, "我想要的", self.fonts["medium"], (100, 50, 50),
                          right_x + col_width // 2, panel_y + 70, center=True)
         
+        # 初始化点击区域列表（每次绘制都清空重建）
+        self.trade_click_offer_props = []
+        self.trade_click_request_props = []
+        
         # 绘制地产列表
-        y = panel_y + 100
+        base_y = panel_y + 100
         
         # 我给出的地产
         Helpers.draw_text(surface, "地产:", self.fonts["small"], DARK_GRAY,
-                         left_x, y)
+                         left_x, base_y)
         
-        y += 25
+        y_left = base_y + 25
         
         for prop_id in current_player.properties:
             prop_data = BOARD_DATA[prop_id]
@@ -1609,7 +1767,7 @@ class UIManager:
             building_level = current_player.properties.get(prop_id, 0)
             building_names = ["空地", "小屋", "楼房", "大厦", "酒店"]
             
-            prop_rect = pygame.Rect(left_x, y, col_width - 10, 25)
+            prop_rect = pygame.Rect(left_x, y_left, col_width - 10, 25)
             
             # 检查是否选中
             is_selected = prop_id in self.selected_offer_props
@@ -1623,28 +1781,22 @@ class UIManager:
             
             display_text = f"{prop_name} ({building_names[building_level]})"
             Helpers.draw_text(surface, display_text, self.fonts["small"], BLACK,
-                             left_x + 5, y + 4)
+                             left_x + 5, y_left + 4)
             
             # 存储可点击区域
-            if not hasattr(self, 'trade_click_offer_props'):
-                self.trade_click_offer_props = []
-                self.trade_click_request_props = []
-            
             self.trade_click_offer_props.append({
                 "rect": prop_rect,
                 "prop_id": prop_id,
                 "type": "offer_prop"
             })
             
-            y += 30
+            y_left += 30
         
         # 我想要的地产（目标玩家的地产）
-        y = panel_y + 100 + 25
-        
         Helpers.draw_text(surface, "地产:", self.fonts["small"], DARK_GRAY,
-                         right_x, y)
+                         right_x, base_y)
         
-        y += 25
+        y_right = base_y + 25
         
         for prop_id in target_player.properties:
             prop_data = BOARD_DATA[prop_id]
@@ -1652,7 +1804,7 @@ class UIManager:
             building_level = target_player.properties.get(prop_id, 0)
             building_names = ["空地", "小屋", "楼房", "大厦", "酒店"]
             
-            prop_rect = pygame.Rect(right_x, y, col_width - 10, 25)
+            prop_rect = pygame.Rect(right_x, y_right, col_width - 10, 25)
             
             # 检查是否选中
             is_selected = prop_id in self.selected_request_props
@@ -1666,7 +1818,7 @@ class UIManager:
             
             display_text = f"{prop_name} ({building_names[building_level]})"
             Helpers.draw_text(surface, display_text, self.fonts["small"], BLACK,
-                             right_x + 5, y + 4)
+                             right_x + 5, y_right + 4)
             
             self.trade_click_request_props.append({
                 "rect": prop_rect,
@@ -1674,7 +1826,7 @@ class UIManager:
                 "type": "request_prop"
             })
             
-            y += 30
+            y_right += 30
         
         # 金币输入区域
         # 简化：固定金额选择

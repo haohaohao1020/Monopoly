@@ -1,3 +1,4 @@
+import random
 from typing import List, Dict, Any, Optional, Tuple
 from enum import Enum
 
@@ -58,13 +59,15 @@ class ItemManager:
     
     def use_item(self, player: Player, item_type: str, 
                  target_player: Optional[Player] = None,
-                 custom_value: Optional[int] = None) -> Tuple[bool, str, str]:
+                 custom_value: Optional[int] = None,
+                 fail_chance: float = 0.0) -> Tuple[bool, str, str]:
         """
         使用道具
         :param player: 使用道具的玩家
         :param item_type: 道具类型
         :param target_player: 目标玩家（可选，用于路障等）
         :param custom_value: 自定义值（可选，用于遥控骰子）
+        :param fail_chance: 失效概率（0-1），用于大雾天气
         :return: (是否成功, 消息, 特殊指令)
         """
         if not player.has_item(item_type):
@@ -75,6 +78,12 @@ class ItemManager:
         if not can_use:
             return (False, reason, "")
         
+        # 检查道具是否失效（大雾天气效果）
+        if fail_chance > 0 and self._check_item_failure(fail_chance):
+            # 道具失效，但仍然消耗道具
+            player.remove_item(item_type)
+            return (False, f"{ITEM_NAMES[item_type]} 使用失败了！迷雾中道具失灵了...", "item_failed")
+        
         # 消耗道具
         player.remove_item(item_type)
         
@@ -84,6 +93,14 @@ class ItemManager:
         )
         
         return (success, message, special)
+    
+    def _check_item_failure(self, fail_chance: float) -> bool:
+        """
+        检查道具是否失效
+        :param fail_chance: 失效概率（0-1）
+        :return: 是否失效
+        """
+        return random.random() < fail_chance
     
     def _can_use_item(self, player: Player, item_type: str) -> Tuple[bool, str]:
         """

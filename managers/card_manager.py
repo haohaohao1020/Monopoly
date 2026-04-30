@@ -73,11 +73,17 @@ class CardManager:
         
         return card
     
-    def draw_fate_card(self) -> Dict[str, Any]:
+    def draw_fate_card(self, good_chance: Optional[float] = None) -> Dict[str, Any]:
         """
         抽取一张命运卡
+        :param good_chance: 好事件概率（0-1），None表示使用默认牌库顺序
         :return: 卡牌数据
         """
+        # 如果指定了好事件概率，使用加权随机
+        if good_chance is not None and 0 <= good_chance <= 1:
+            return self._draw_fate_card_weighted(good_chance)
+        
+        # 否则使用默认牌库顺序
         # 如果牌库空了，使用弃牌堆重新洗牌
         if not self.fate_deck:
             self.fate_deck = self.fate_discard.copy()
@@ -85,6 +91,37 @@ class CardManager:
             random.shuffle(self.fate_deck)
         
         card = self.fate_deck.pop()
+        self.fate_discard.append(card)
+        
+        self.current_card = card
+        self.current_card_type = CardType.FATE
+        self.is_showing_card = True
+        
+        return card
+    
+    def _draw_fate_card_weighted(self, good_chance: float) -> Dict[str, Any]:
+        """
+        加权随机抽取命运卡（用于节日期间）
+        :param good_chance: 好事件概率
+        :return: 卡牌数据
+        """
+        # 获取所有好事件和坏事件
+        all_cards = FATE_CARDS.copy()
+        good_cards = [c for c in all_cards if c.get("is_good", False)]
+        bad_cards = [c for c in all_cards if not c.get("is_good", False)]
+        
+        # 根据概率选择好事件或坏事件
+        if random.random() < good_chance and good_cards:
+            # 选择好事件
+            card = random.choice(good_cards).copy()
+        elif bad_cards:
+            # 选择坏事件
+            card = random.choice(bad_cards).copy()
+        else:
+            # 备选：从全卡池中随机选择
+            card = random.choice(all_cards).copy()
+        
+        # 记录到弃牌堆（模拟使用）
         self.fate_discard.append(card)
         
         self.current_card = card
