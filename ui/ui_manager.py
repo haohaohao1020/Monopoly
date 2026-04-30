@@ -599,6 +599,9 @@ class UIManager:
         # 绘制棋盘
         board_manager.draw_board(surface, players, self.fonts)
         
+        # 绘制中间区域玩家信息
+        self._draw_center_player_info(surface, players, current_player_idx, turn_number)
+        
         # 绘制玩家棋子
         self._draw_player_tokens(surface, players, board_manager)
         
@@ -930,92 +933,230 @@ class UIManager:
             text_color = WHITE if sum(current_player.color) < 382 else BLACK
             Helpers.draw_text(surface, status_text, self.fonts["small"], text_color,
                              self.sidebar_x + self.sidebar_width // 2, y + 9, center=True)
+    
+    def _draw_center_player_info(self, surface: pygame.Surface, players: List[Player],
+                                  current_player_idx: int, turn_number: int) -> None:
+        """
+        在棋盘中间区域绘制玩家信息面板
+        :param surface: 绘制目标表面
+        :param players: 玩家列表
+        :param current_player_idx: 当前玩家索引
+        :param turn_number: 当前回合数
+        """
+        # 中间区域位置
+        center_x = BOARD_X + BOARD_CORNER_SIZE
+        center_y = BOARD_Y + BOARD_CORNER_SIZE
+        center_width = BOARD_OUTER_WIDTH - 2 * BOARD_CORNER_SIZE
+        center_height = BOARD_OUTER_HEIGHT - 2 * BOARD_CORNER_SIZE
         
-        # ===== 4. 玩家信息区域（在按钮区域下方） =====
-        y = self.player_info_y
+        # 半透明背景
+        overlay = pygame.Surface((center_width, center_height), pygame.SRCALPHA)
+        overlay.fill((255, 255, 255, 30))
+        surface.blit(overlay, (center_x, center_y))
         
-        # 玩家信息区域标题
-        title_rect = pygame.Rect(self.sidebar_x, y, self.sidebar_width, 25)
-        pygame.draw.rect(surface, (200, 200, 220), title_rect)
-        pygame.draw.line(surface, (150, 150, 180),
-                        (self.sidebar_x, y + 25),
-                        (self.sidebar_x + self.sidebar_width, y + 25), 1)
+        # 顶部：回合信息
+        top_bar_height = 40
+        top_bar_rect = pygame.Rect(center_x + 20, center_y + 15, center_width - 40, top_bar_height)
         
-        Helpers.draw_text(surface, "玩家信息", self.fonts["small"], (50, 50, 100),
-                         self.sidebar_x + self.sidebar_width // 2, y + 12, center=True)
-        y += 30
+        # 装饰性顶部栏
+        pygame.draw.rect(surface, (245, 240, 230), top_bar_rect, border_radius=10)
+        pygame.draw.rect(surface, (200, 180, 150), top_bar_rect, width=2, border_radius=10)
         
-        # 玩家信息列表 - 带卡片式背景
-        for player in players:
-            # 玩家卡片背景
-            card_height = 100
-            card_rect = pygame.Rect(self.sidebar_x + 5, y, 
-                                   self.sidebar_width - 10, card_height)
+        # 回合信息
+        turn_text = f"第 {turn_number} 回合"
+        Helpers.draw_text(surface, turn_text, self.fonts["medium"], (80, 60, 40),
+                         top_bar_rect.centerx, top_bar_rect.centery - 2, center=True)
+        
+        # 计算玩家卡片布局
+        num_players = len(players)
+        if num_players <= 2:
+            cols = 2
+            rows = 1
+        elif num_players == 3:
+            cols = 3
+            rows = 1
+        else:
+            cols = 2
+            rows = 2
+        
+        # 卡片尺寸和间距
+        card_width = (center_width - 80) // cols if cols > 0 else 200
+        card_height = (center_height - top_bar_height - 80) // rows if rows > 0 else 120
+        
+        # 最小卡片尺寸
+        card_width = max(card_width, 180)
+        card_height = max(card_height, 100)
+        
+        # 计算起始位置
+        start_x = center_x + (center_width - cols * card_width - (cols - 1) * 15) // 2
+        start_y = center_y + top_bar_height + 35
+        
+        # 绘制每个玩家的卡片
+        for i, player in enumerate(players):
+            col = i % cols
+            row = i // cols
             
-            if player.is_bankrupt:
-                # 破产玩家灰色背景
-                pygame.draw.rect(surface, (230, 230, 230), card_rect, border_radius=8)
-                pygame.draw.rect(surface, (180, 180, 180), card_rect, width=1, border_radius=8)
-                name_color = GRAY
-            elif player.is_current_turn:
-                # 当前回合玩家高亮
-                pygame.draw.rect(surface, (240, 248, 255), card_rect, border_radius=8)
-                pygame.draw.rect(surface, player.color, card_rect, width=2, border_radius=8)
-                name_color = player.color
+            card_x = start_x + col * (card_width + 15)
+            card_y = start_y + row * (card_height + 15)
+            
+            # 确定卡片状态
+            is_current = i == current_player_idx
+            is_bankrupt = player.is_bankrupt
+            is_in_jail = player.is_in_jail
+            
+            # 卡片背景
+            card_rect = pygame.Rect(card_x, card_y, card_width, card_height)
+            
+            if is_bankrupt:
+                pygame.draw.rect(surface, (240, 240, 240), card_rect, border_radius=12)
+                pygame.draw.rect(surface, (180, 180, 180), card_rect, width=1, border_radius=12)
+            elif is_current:
+                # 当前回合玩家：高亮显示
+                pygame.draw.rect(surface, (250, 248, 240), card_rect, border_radius=12)
+                pygame.draw.rect(surface, player.color, card_rect, width=3, border_radius=12)
+                
+                # 添加"当前回合"标记
+                indicator_rect = pygame.Rect(card_x + card_width // 2 - 40, card_y - 8, 80, 16)
+                pygame.draw.rect(surface, player.color, indicator_rect, border_radius=8)
+                text_color = WHITE if sum(player.color) < 382 else BLACK
+                Helpers.draw_text(surface, "当前回合", self.fonts["small"], text_color,
+                                 indicator_rect.centerx, indicator_rect.centery - 1, center=True)
             else:
-                # 普通玩家
-                pygame.draw.rect(surface, (245, 245, 250), card_rect, border_radius=8)
-                pygame.draw.rect(surface, (200, 200, 210), card_rect, width=1, border_radius=8)
-                name_color = player.color
+                pygame.draw.rect(surface, (248, 246, 242), card_rect, border_radius=12)
+                pygame.draw.rect(surface, (200, 190, 180), card_rect, width=1, border_radius=12)
             
-            # 玩家颜色标识条
-            color_bar_rect = pygame.Rect(self.sidebar_x + 5, y, 6, card_height)
-            pygame.draw.rect(surface, player.color, color_bar_rect, 
-                            border_top_left_radius=8, border_bottom_left_radius=8)
+            # 玩家颜色条（左侧加宽，更醒目）
+            color_bar_width = 10
+            color_bar_rect = pygame.Rect(card_x, card_y, color_bar_width, card_height)
+            if is_bankrupt:
+                pygame.draw.rect(surface, (180, 180, 180), color_bar_rect, 
+                                border_top_left_radius=12, border_bottom_left_radius=12)
+            else:
+                pygame.draw.rect(surface, player.color, color_bar_rect,
+                                border_top_left_radius=12, border_bottom_left_radius=12)
             
-            # 玩家名称和状态
-            status = ""
-            if player.is_bankrupt:
-                status = " [破产]"
-            if player.is_in_jail:
-                status += " [监狱]"
+            # 内容区域起始X
+            content_x = card_x + color_bar_width + 12
+            content_y = card_y + 8
             
-            name_text = f"{player.name}{status}"
+            # 玩家名称区域：添加颜色圆点图标
+            name_color = (120, 120, 120) if is_bankrupt else (60, 60, 60)
+            
+            # 绘制玩家颜色圆点（更形象的标识）
+            dot_radius = 8
+            dot_x = content_x + dot_radius
+            dot_y = content_y + 4
+            
+            if is_bankrupt:
+                pygame.draw.circle(surface, (180, 180, 180), (dot_x, dot_y), dot_radius)
+                pygame.draw.circle(surface, (120, 120, 120), (dot_x, dot_y), dot_radius, width=2)
+            else:
+                pygame.draw.circle(surface, player.color, (dot_x, dot_y), dot_radius)
+                pygame.draw.circle(surface, (50, 50, 50), (dot_x, dot_y), dot_radius, width=1)
+            
+            # 玩家名称（在圆点旁边）
+            name_text = player.name
+            
+            # 添加状态标记
+            status_marks = []
+            if is_bankrupt:
+                status_marks.append("破产")
+            if is_in_jail:
+                status_marks.append("监狱")
+            
+            if status_marks:
+                name_text += f" [{','.join(status_marks)}]"
+            
             Helpers.draw_text(surface, name_text, self.fonts["small"], name_color,
-                             self.sidebar_x + 18, y + 8)
+                             content_x + dot_radius * 2 + 6, content_y)
             
-            # 资产信息 - 两列布局
-            info_y = y + 28
-            col1_x = self.sidebar_x + 18
-            col2_x = self.sidebar_x + self.sidebar_width // 2 + 10
+            content_y += 22
             
-            # 现金
-            cash_text = f"现金: {player.cash:,}"
-            Helpers.draw_text(surface, cash_text, self.fonts["small"], BLACK, col1_x, info_y)
+            # 资产信息 - 两列，带装饰图标
+            col1_x = content_x
+            col2_x = content_x + card_width // 2 - 20
             
-            # 存款
-            bank_text = f"存款: {player.bank_deposit:,}"
-            Helpers.draw_text(surface, bank_text, self.fonts["small"], BLACK, col2_x, info_y)
+            icon_size = 6
             
-            info_y += 18
+            # 现金 - 带金币图标
+            cash_color = (0, 150, 0) if player.cash >= 0 else (200, 0, 0)
+            # 绘制金币图标
+            pygame.draw.circle(surface, (255, 200, 50), (col1_x + icon_size, content_y + 4), icon_size)
+            pygame.draw.circle(surface, (200, 150, 0), (col1_x + icon_size, content_y + 4), icon_size, width=1)
             
-            # 总资产（加粗显示）
-            assets_text = f"总资产: {player.get_total_assets():,}"
-            Helpers.draw_text(surface, assets_text, self.fonts["small"], (50, 100, 50),
-                             col1_x, info_y)
+            cash_text = f"{player.cash:,}"
+            Helpers.draw_text(surface, cash_text, self.fonts["small"], cash_color, 
+                             col1_x + icon_size * 2 + 4, content_y)
             
-            info_y += 18
+            # 存款 - 带银行图标
+            # 绘制银行图标（小矩形）
+            bank_icon_rect = pygame.Rect(col2_x, content_y, icon_size * 2, icon_size + 2)
+            pygame.draw.rect(surface, (80, 150, 220), bank_icon_rect)
+            pygame.draw.rect(surface, (50, 100, 180), bank_icon_rect, width=1)
+            # 银行门
+            pygame.draw.rect(surface, (50, 80, 150), 
+                           (col2_x + 4, content_y + 5, 4, icon_size - 2))
             
-            # 地产数量
+            bank_text = f"{player.bank_deposit:,}"
+            Helpers.draw_text(surface, bank_text, self.fonts["small"], (0, 100, 200), 
+                             col2_x + icon_size * 2 + 6, content_y)
+            
+            content_y += 18
+            
+            # 总资产（高亮显示）- 带财富图标
+            total_assets = player.get_total_assets()
+            # 绘制财富图标（圆形加内部图案）
+            pygame.draw.circle(surface, (255, 140, 0), (col1_x + icon_size, content_y + 4), icon_size + 1)
+            pygame.draw.circle(surface, (200, 100, 0), (col1_x + icon_size, content_y + 4), icon_size + 1, width=1)
+            
+            assets_text = f"{total_assets:,}"
+            Helpers.draw_text(surface, assets_text, self.fonts["small"], (200, 100, 0),
+                             col1_x + icon_size * 2 + 4, content_y)
+            
+            content_y += 18
+            
+            # 地产数量 - 带房子图标
             prop_count = len(player.properties)
             mort_count = len(player.mortgaged_properties)
-            prop_text = f"地产: {prop_count}处"
-            if mort_count > 0:
-                prop_text += f" (抵押{mort_count})"
-            Helpers.draw_text(surface, prop_text, self.fonts["small"], DARK_GRAY,
-                             col1_x, info_y)
             
-            y += card_height + 8
+            # 绘制房子图标
+            house_icon_y = content_y + 2
+            # 屋顶
+            house_roof = [
+                (col1_x, house_icon_y + 5),
+                (col1_x + 6, house_icon_y),
+                (col1_x + 12, house_icon_y + 5)
+            ]
+            pygame.draw.polygon(surface, (180, 120, 60), house_roof)
+            # 墙
+            house_wall = pygame.Rect(col1_x + 1, house_icon_y + 5, 10, 7)
+            pygame.draw.rect(surface, (200, 160, 100), house_wall)
+            
+            prop_text = f"{prop_count}处"
+            if mort_count > 0:
+                prop_text += f"(抵{mort_count})"
+            Helpers.draw_text(surface, prop_text, self.fonts["small"], (80, 80, 80),
+                             col1_x + 16, content_y)
+            
+            # 显示建筑等级预览（如果有地产）
+            if prop_count > 0:
+                # 统计建筑数量
+                building_counts = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0}
+                for prop_id, level in player.properties.items():
+                    building_counts[level] += 1
+                
+                total_buildings = building_counts[1] + building_counts[2] + building_counts[3]
+                hotels = building_counts[4]
+                
+                build_text = ""
+                if total_buildings > 0:
+                    build_text += f"房{total_buildings}"
+                if hotels > 0:
+                    build_text += f" 店{hotels}"
+                
+                if build_text:
+                    Helpers.draw_text(surface, build_text, self.fonts["small"], (100, 60, 0),
+                                     col2_x, content_y)
     
     def _draw_dice(self, surface: pygame.Surface, dice_manager: DiceManager) -> None:
         """

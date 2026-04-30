@@ -416,37 +416,23 @@ class BoardManager:
         # 中央区域装饰边框
         inner_border_rect = pygame.Rect(center_rect.x + 8, center_rect.y + 8,
                                         center_rect.width - 16, center_rect.height - 16)
-        pygame.draw.rect(surface, (200, 180, 150), inner_border_rect, width=2, border_radius=8)
-        
-        # 中央区域内容 - 游戏标题和装饰
-        center_x = center_rect.centerx
-        center_y = center_rect.centery
-        
-        # 绘制游戏标题
-        title_font = fonts.get("large", pygame.font.Font(None, 36))
-        Helpers.draw_text(surface, "大富翁", title_font, (180, 100, 50),
-                         center_x, center_y - 30, center=True)
-        
-        # 绘制副标题
-        subtitle_font = fonts.get("medium", pygame.font.Font(None, 18))
-        Helpers.draw_text(surface, "中国城市版", subtitle_font, (120, 80, 40),
-                         center_x, center_y + 10, center=True)
+        pygame.draw.rect(surface, (220, 210, 195), inner_border_rect, width=2, border_radius=8)
         
         # 绘制装饰性角落图案
-        corner_size = 30
+        corner_size = 25
         
         # 左上角装饰
-        self._draw_decorative_corner(surface, center_rect.x + 15, center_rect.y + 15, 
-                                      corner_size, (200, 160, 100))
+        self._draw_decorative_corner(surface, center_rect.x + 10, center_rect.y + 10, 
+                                      corner_size, (210, 180, 140))
         # 右上角装饰
-        self._draw_decorative_corner(surface, center_rect.right - 15 - corner_size, center_rect.y + 15,
-                                      corner_size, (200, 160, 100), flip_x=True)
+        self._draw_decorative_corner(surface, center_rect.right - 10 - corner_size, center_rect.y + 10,
+                                      corner_size, (210, 180, 140), flip_x=True)
         # 左下角装饰
-        self._draw_decorative_corner(surface, center_rect.x + 15, center_rect.bottom - 15 - corner_size,
-                                      corner_size, (200, 160, 100), flip_y=True)
+        self._draw_decorative_corner(surface, center_rect.x + 10, center_rect.bottom - 10 - corner_size,
+                                      corner_size, (210, 180, 140), flip_y=True)
         # 右下角装饰
-        self._draw_decorative_corner(surface, center_rect.right - 15 - corner_size, center_rect.bottom - 15 - corner_size,
-                                      corner_size, (200, 160, 100), flip_x=True, flip_y=True)
+        self._draw_decorative_corner(surface, center_rect.right - 10 - corner_size, center_rect.bottom - 10 - corner_size,
+                                      corner_size, (210, 180, 140), flip_x=True, flip_y=True)
         
         # 绘制每个地块
         for prop_id in range(40):

@@ -252,14 +252,56 @@ class TradeManager:
     
     def __init__(self):
         """初始化交易管理器"""
-        # 当前活跃的交易
+        # 当前活跃的交易（正在创建或协商中）
         self.active_trade: Optional[TradeOffer] = None
+        
+        # 待处理交易队列（等待目标玩家回应）
+        # key: target_player_id, value: list of TradeOffer
+        self.pending_trades: Dict[int, List[TradeOffer]] = {}
         
         # 交易历史
         self.trade_history: List[Dict[str, Any]] = []
         
         # AI交易冷却（每N回合才能发起一次交易）
         self.ai_trade_cooldowns: Dict[int, int] = {}  # player_id -> 剩余冷却回合
+    
+    def add_pending_trade(self, trade: TradeOffer) -> None:
+        """
+        添加待处理交易
+        :param trade: 交易报价
+        """
+        target_id = trade.target_id
+        if target_id not in self.pending_trades:
+            self.pending_trades[target_id] = []
+        self.pending_trades[target_id].append(trade)
+    
+    def get_pending_trades(self, player_id: int) -> List[TradeOffer]:
+        """
+        获取玩家的待处理交易
+        :param player_id: 玩家ID
+        :return: 待处理交易列表
+        """
+        return self.pending_trades.get(player_id, [])
+    
+    def has_pending_trades(self, player_id: int) -> bool:
+        """
+        检查玩家是否有待处理交易
+        :param player_id: 玩家ID
+        :return: 是否有待处理交易
+        """
+        return len(self.pending_trades.get(player_id, [])) > 0
+    
+    def remove_pending_trade(self, player_id: int, trade: TradeOffer) -> None:
+        """
+        移除待处理交易
+        :param player_id: 玩家ID
+        :param trade: 交易报价
+        """
+        if player_id in self.pending_trades:
+            if trade in self.pending_trades[player_id]:
+                self.pending_trades[player_id].remove(trade)
+            if not self.pending_trades[player_id]:
+                del self.pending_trades[player_id]
     
     def start_trade(self, initiator_id: int, target_id: int) -> TradeOffer:
         """

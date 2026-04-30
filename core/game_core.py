@@ -241,6 +241,48 @@ class GameCore:
             if current_player.is_ai():
                 self._handle_ai_jail_decision(current_player)
         
+        # 检查是否有待处理交易
+        pending_trades = self.trade_manager.get_pending_trades(current_player.player_id)
+        
+        if pending_trades:
+            if current_player.is_ai():
+                # AI自动处理交易
+                for trade in pending_trades:
+                    initiator = self.players[trade.initiator_id]
+                    if initiator:
+                        accept, reason = self.trade_manager.ai_evaluate_trade(
+                            current_player, trade, self.players
+                        )
+                        
+                        if accept:
+                            success, message = trade.execute(initiator, current_player)
+                            if success:
+                                for prop_id in trade.offer_properties:
+                                    self.board_manager.set_owner(prop_id, current_player.player_id)
+                                for prop_id in trade.request_properties:
+                                    self.board_manager.set_owner(prop_id, initiator.player_id)
+                                
+                                self._add_message(f"交易成功！{trade.get_description()}", GREEN)
+                        else:
+                            self._add_message(f"{current_player.name} 拒绝了交易: {reason}", ORANGE)
+                        
+                        self.trade_manager.remove_pending_trade(current_player.player_id, trade)
+            else:
+                # 人类玩家，显示待处理交易
+                first_trade = pending_trades[0]
+                self.trade_manager.active_trade = first_trade
+                
+                # 初始化UI交易界面
+                self.ui_manager.init_trade_ui(self.players, self.current_player_idx)
+                self.ui_manager.trade_offer = first_trade
+                self.ui_manager.trade_initiator_idx = first_trade.initiator_id
+                self.ui_manager.trade_phase = "incoming_trade"
+                
+                self.current_phase = GamePhase.TRADE_INCOMING
+                self._add_message(f"{current_player.name}，你有待处理的交易报价！", ORANGE)
+                self._update_button_states()
+                return
+        
         self.current_phase = GamePhase.ROLL_DICE
         
         # 更新按钮状态
@@ -932,14 +974,9 @@ class GameCore:
             self._add_message(message, RED)
             return
         
-        # 保存交易
-        self.trade_manager.active_trade = trade
-        self.ui_manager.trade_offer = trade
-        
         # 如果目标是AI，立即评估
         if target_player.is_ai():
             self._add_message(f"向 {target_player.name} 发送交易报价...", CYAN)
-            self.current_phase = GamePhase.TRADE_WAITING
             
             # AI评估交易
             pygame.time.wait(500)  # 模拟思考时间
@@ -963,13 +1000,16 @@ class GameCore:
                     self._add_message(f"交易失败: {message}", RED)
             else:
                 self._add_message(f"{target_player.name} 拒绝了交易: {reason}", ORANGE)
-            
-            self.current_phase = GamePhase.WAITING
-            self.trade_manager.active_trade = None
         else:
-            # 人类玩家，显示等待回应
-            self.current_phase = GamePhase.TRADE_WAITING
-            self._add_message(f"等待 {target_player.name} 回应...", CYAN)
+            # 人类玩家，添加到待处理交易队列
+            self.trade_manager.add_pending_trade(trade)
+            self._add_message(f"交易报价已发送给 {target_player.name}，等待对方回应。", CYAN)
+            self._add_message(f"你可以继续你的回合。", CYAN)
+        
+        # 清除活跃交易，回到正常游戏阶段
+        self.current_phase = GamePhase.WAITING
+        self.trade_manager.active_trade = None
+        self.ui_manager.trade_offer = None
     
     def _cancel_trade(self) -> None:
         """取消交易"""
@@ -986,6 +1026,9 @@ class GameCore:
         initiator = self.players[trade.initiator_id]
         target = self.players[trade.target_id]
         
+        # 从待处理队列中移除
+        self.trade_manager.remove_pending_trade(target.player_id, trade)
+        
         success, message = trade.execute(initiator, target)
         
         if success:
@@ -1001,6 +1044,20 @@ class GameCore:
         
         self.current_phase = GamePhase.WAITING
         self.trade_manager.active_trade = None
+        self.ui_manager.trade_offer = None
+        
+        # 检查是否还有其他待处理交易
+        remaining = self.trade_manager.get_pending_trades(self.current_player_idx)
+        if remaining:
+            # 还有其他交易，继续处理下一个
+            next_trade = remaining[0]
+            self.trade_manager.active_trade = next_trade
+            self.ui_manager.trade_offer = next_trade
+            self.current_phase = GamePhase.TRADE_INCOMING
+            self._add_message(f"你还有待处理的交易报价！", ORANGE)
+        else:
+            # 没有更多交易，继续回合
+            self._start_turn()
     
     def _reject_incoming_trade(self) -> None:
         """拒绝收到的交易报价"""
@@ -1008,9 +1065,27 @@ class GameCore:
         if trade:
             initiator = self.players[trade.initiator_id]
             self._add_message(f"拒绝了 {initiator.name} 的交易报价", ORANGE)
+            
+            # 从待处理队列中移除
+            current_player = self.players[self.current_player_idx]
+            self.trade_manager.remove_pending_trade(current_player.player_id, trade)
         
         self.current_phase = GamePhase.WAITING
         self.trade_manager.active_trade = None
+        self.ui_manager.trade_offer = None
+        
+        # 检查是否还有其他待处理交易
+        remaining = self.trade_manager.get_pending_trades(self.current_player_idx)
+        if remaining:
+            # 还有其他交易，继续处理下一个
+            next_trade = remaining[0]
+            self.trade_manager.active_trade = next_trade
+            self.ui_manager.trade_offer = next_trade
+            self.current_phase = GamePhase.TRADE_INCOMING
+            self._add_message(f"你还有待处理的交易报价！", ORANGE)
+        else:
+            # 没有更多交易，继续回合
+            self._start_turn()
     
     def _start_counter_offer(self) -> None:
         """开始还价"""
