@@ -111,14 +111,18 @@ class BankSystem:
         
         return (True, f"贷款成功: ¥{amount}，需还款: ¥{total_repayment}，期限: {duration_turns}回合")
     
-    def _calculate_max_loan(self, player: Player) -> int:
+    def _calculate_max_loan(self, player: Player, board_manager=None) -> int:
         """
         计算玩家的最高贷款额度（基于总资产）
         :param player: 玩家
+        :param board_manager: 棋盘管理器（可选，用于计算地产价值）
         :return: 最高贷款额度
         """
-        assets = player.get_total_assets()
-        # 最高可贷总资产的50%，但不超过MAX_LOAN_AMOUNT
+        if board_manager:
+            assets = board_manager.calculate_player_total_assets(player)
+        else:
+            assets = player.get_total_assets()
+        
         max_based_on_assets = int(assets * 0.5)
         return min(max_based_on_assets, MAX_LOAN_AMOUNT)
     
@@ -234,23 +238,33 @@ class BankSystem:
     
     # ==================== 税收系统 ====================
     
-    def calculate_income_tax(self, player: Player) -> int:
+    def calculate_income_tax(self, player: Player, board_manager=None) -> int:
         """
         计算个人所得税（总资产的一定比例）
         :param player: 玩家
+        :param board_manager: 棋盘管理器（可选，用于计算地产价值）
         :return: 税额
         """
-        assets = player.get_total_assets()
+        if board_manager:
+            assets = board_manager.calculate_player_total_assets(player)
+        else:
+            assets = player.get_total_assets()
+        
         tax = int(assets * BASE_TAX_RATE)
         return max(0, tax)
     
-    def calculate_luxury_tax(self, player: Player) -> int:
+    def calculate_luxury_tax(self, player: Player, board_manager=None) -> int:
         """
         计算豪宅税（超过阈值部分的税）
         :param player: 玩家
+        :param board_manager: 棋盘管理器（可选，用于计算地产价值）
         :return: 税额
         """
-        assets = player.get_total_assets()
+        if board_manager:
+            assets = board_manager.calculate_player_total_assets(player)
+        else:
+            assets = player.get_total_assets()
+        
         if assets <= LUXURY_TAX_THRESHOLD:
             return 0
         
@@ -258,13 +272,18 @@ class BankSystem:
         tax = int(excess * LUXURY_TAX_RATE)
         return tax
     
-    def calculate_asset_tax(self, player: Player) -> int:
+    def calculate_asset_tax(self, player: Player, board_manager=None) -> int:
         """
         计算资产税（高额资产税）
         :param player: 玩家
+        :param board_manager: 棋盘管理器（可选，用于计算地产价值）
         :return: 税额
         """
-        assets = player.get_total_assets()
+        if board_manager:
+            assets = board_manager.calculate_player_total_assets(player)
+        else:
+            assets = player.get_total_assets()
+        
         if assets <= ASSET_TAX_THRESHOLD:
             return 0
         
@@ -354,7 +373,7 @@ class BankSystem:
                 break
             
             sell_price = board_manager.calculate_sell_price(prop_id)
-            player.sell_property(prop_id)
+            player.sell_property(prop_id, sell_price)
             total_raised += sell_price
             messages.append(f"变卖地产: ¥{sell_price}")
             

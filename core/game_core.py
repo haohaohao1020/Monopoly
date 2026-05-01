@@ -506,7 +506,8 @@ class GameCore:
                 
                 # 连续三次双倍入狱
                 if current_player.double_dice_count >= 3:
-                    current_player.go_to_jail()
+                    jail_position = self.board_manager.get_jail_position()
+                    current_player.go_to_jail(jail_position)
                     self._add_message(f"连续三次双倍！{current_player.name} 被送入监狱", RED)
                     current_player.has_rolled = True
                     self.current_phase = GamePhase.WAITING
@@ -525,8 +526,9 @@ class GameCore:
         :param player: 玩家
         :param steps: 移动步数
         """
+        total_properties = self.board_manager.get_total_properties()
         old_position = player.position
-        passed_start, new_position = player.move_forward(steps)
+        passed_start, new_position = player.move_forward(steps, total_properties)
         
         # 路过起点奖励
         if passed_start:
@@ -588,7 +590,8 @@ class GameCore:
         
         elif prop_type == PropertyType.GO_TO_JAIL:
             # 去监狱
-            player.go_to_jail()
+            jail_position = self.board_manager.get_jail_position()
+            player.go_to_jail(jail_position)
             self._add_message(f"{player.name} 被送入监狱！", RED)
             self.current_phase = GamePhase.WAITING
         

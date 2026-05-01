@@ -1672,15 +1672,6 @@ class UIManager:
             buttons = self.buttons.get("main_menu", [])
         elif self.current_state == UIState.MAP_SELECT:
             buttons = self.buttons.get("map_select", [])
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                for button in buttons:
-                    if button.rect.collidepoint(event.pos):
-                        if button.text == "城市地图":
-                            self.selected_map_type = MapType.CITY
-                            return True
-                        elif button.text == "星际地图":
-                            self.selected_map_type = MapType.SPACE
-                            return True
         elif self.current_state == UIState.PLAYER_SELECT:
             buttons = self.buttons.get("player_select", [])
             if event.type == pygame.MOUSEBUTTONDOWN:

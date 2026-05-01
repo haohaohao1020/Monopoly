@@ -335,6 +335,73 @@ class SpaceBoardManager:
         
         return sell_price
     
+    def get_total_properties(self) -> int:
+        """获取地图总格子数"""
+        return len(self.board_data)
+    
+    def calculate_property_value(self, property_id: int, building_level: int) -> int:
+        """
+        计算单个地产的价值
+        :param property_id: 地块ID
+        :param building_level: 建筑等级
+        :return: 地产价值
+        """
+        property_data = self.get_property_data(property_id)
+        base_price = property_data.get("price", 0)
+        
+        building_value = 0
+        for level in range(1, building_level + 1):
+            building_value += int(base_price * BUILDING_COST_MULTIPLIER[level])
+        
+        return base_price + building_value
+    
+    def calculate_player_total_assets(self, player: Player) -> int:
+        """
+        计算玩家的总资产（包含地产价值）
+        :param player: 玩家
+        :return: 总资产
+        """
+        total = player.get_total_assets()
+        
+        for prop_id, building_level in player.properties.items():
+            property_value = self.calculate_property_value(prop_id, building_level)
+            total += property_value
+        
+        for mortgage_amount in player.mortgaged_properties.values():
+            total += mortgage_amount
+        
+        return max(0, total)
+    
+    def get_jail_position(self) -> int:
+        """
+        获取监狱位置
+        :return: 监狱位置ID
+        """
+        for prop_id, prop_data in enumerate(self.board_data):
+            prop_type = prop_data.get("type")
+            if prop_type == PropertyType.JAIL or prop_type == SpacePropertyType.JAIL:
+                return prop_id
+        return 4
+    
+    def calculate_mortgage_amount(self, property_id: int) -> int:
+        """
+        计算抵押金额（半价）
+        :param property_id: 地块ID
+        :return: 抵押金额
+        """
+        property_data = self.get_property_data(property_id)
+        base_price = property_data.get("price", 0)
+        return int(base_price * 0.5)
+    
+    def calculate_redeem_amount(self, property_id: int) -> int:
+        """
+        计算赎回金额（抵押金额 + 10%利息）
+        :param property_id: 地块ID
+        :return: 赎回金额
+        """
+        mortgage_amount = self.calculate_mortgage_amount(property_id)
+        return int(mortgage_amount * 1.1)
+    
     def get_property_rect(self, property_id: int) -> Optional[pygame.Rect]:
         """获取地块的矩形区域"""
         pos_data = self.property_positions.get(property_id)

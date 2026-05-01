@@ -2,7 +2,6 @@ from typing import List, Dict, Any, Optional, Tuple
 from enum import Enum
 
 from config.constants import *
-from config.board_data import BOARD_DATA, get_district_properties
 
 
 class PlayerType(Enum):
@@ -135,34 +134,19 @@ class Player:
         self.cash += amount
         return True
     
-    def get_total_assets(self) -> int:
+    def get_total_assets(self, board_manager=None) -> int:
         """
         计算总资产
-        :return: 总资产（现金 + 存款 + 地产价值 + 道具价值）
+        :param board_manager: 棋盘管理器（可选，传入则计算包含地产价值的完整总资产）
+        :return: 总资产
         """
+        if board_manager:
+            return board_manager.calculate_player_total_assets(self)
+        
         total = self.cash + self.bank_deposit - self.loan_amount
         
-        # 计算地产价值
-        for prop_id, building_level in self.properties.items():
-            property_data = BOARD_DATA[prop_id]
-            base_price = property_data.get("price", 0)
-            
-            # 计算建筑价值
-            building_value = 0
-            for level in range(1, building_level + 1):
-                building_value += int(base_price * BUILDING_COST_MULTIPLIER[level])
-            
-            total += base_price + building_value
-        
-        # 计算抵押地产价值（减半）
-        for prop_id, mortgage_amount in self.mortgaged_properties.items():
-            property_data = BOARD_DATA[prop_id]
-            base_price = property_data.get("price", 0)
-            total += int(base_price * 0.5)
-        
-        # 计算道具价值
         for item_type, count in self.items.items():
-            total += ITEM_PRICES[item_type] * count
+            total += ITEM_PRICES.get(item_type, 0) * count
         
         return max(0, total)
     
@@ -176,17 +160,17 @@ class Player:
     
     # ==================== 位置操作 ====================
     
-    def move_to(self, position: int, pass_start: bool = True) -> Tuple[bool, bool]:
+    def move_to(self, position: int, pass_start: bool = True, total_properties: int = 40) -> Tuple[bool, bool]:
         """
         移动到指定位置
-        :param position: 目标位置（0-39）
+        :param position: 目标位置
         :param pass_start: 是否计算路过起点
+        :param total_properties: 地图总格子数
         :return: (是否路过起点, 是否越过起点但反向移动)
         """
         old_position = self.position
-        new_position = position % 40
+        new_position = position % total_properties
         
-        # 检查是否路过起点（正向移动）
         passed_start = False
         if pass_start and new_position < old_position:
             passed_start = True
@@ -196,14 +180,15 @@ class Player:
         
         return (passed_start, False)
     
-    def move_forward(self, steps: int) -> Tuple[bool, int]:
+    def move_forward(self, steps: int, total_properties: int = 40) -> Tuple[bool, int]:
         """
         向前移动指定步数
         :param steps: 步数
+        :param total_properties: 地图总格子数
         :return: (是否路过起点, 新位置)
         """
         old_position = self.position
-        new_position = (old_position + steps) % 40
+        new_position = (old_position + steps) % total_properties
         
         passed_start = new_position < old_position
         
@@ -212,36 +197,30 @@ class Player:
         
         return (passed_start, new_position)
     
-    def move_backward(self, steps: int) -> int:
+    def move_backward(self, steps: int, total_properties: int = 40) -> int:
         """
         向后移动指定步数
         :param steps: 步数
+        :param total_properties: 地图总格子数
         :return: 新位置
         """
-        self.position = (self.position - steps) % 40
+        self.position = (self.position - steps) % total_properties
         self.target_position = self.position
         return self.position
     
     # ==================== 地产操作 ====================
     
-    def buy_property(self, property_id: int, price: Optional[int] = None) -> bool:
+    def buy_property(self, property_id: int, price: int) -> bool:
         """
         购买地产
         :param property_id: 地块ID
-        :param price: 购买价格（可选，如果未提供则使用默认价格）
+        :param price: 购买价格
         :return: 是否购买成功
         """
-        property_data = BOARD_DATA[property_id]
-        
-        # 如果没有传入价格，使用默认价格
-        if price is None:
-            price = property_data.get("price", 0)
-        
         if price <= 0:
             return False
         
         if not self.subtract_cash(price):
-            # 现金不足，尝试从银行取款
             needed = price - self.cash
             if self.bank_deposit >= needed:
                 self.withdraw_from_bank(needed)
@@ -255,11 +234,11 @@ class Player:
         self.total_properties_bought += 1
         return True
     
-    def upgrade_property(self, property_id: int, upgrade_cost: Optional[int] = None) -> bool:
+    def upgrade_property(self, property_id: int, upgrade_cost: int) -> bool:
         """
         升级地产建筑
         :param property_id: 地块ID
-        :param upgrade_cost: 升级费用（可选，如果未提供则使用默认计算）
+        :param upgrade_cost: 升级费用
         :return: 是否升级成功
         """
         if property_id not in self.properties:
@@ -267,17 +246,12 @@ class Player:
         
         current_level = self.properties[property_id]
         if current_level >= 4:
-            return False  # 已达最高等级
+            return False
         
-        property_data = BOARD_DATA[property_id]
-        
-        # 如果没有传入升级费用，使用默认计算
-        if upgrade_cost is None:
-            base_price = property_data.get("price", 0)
-            upgrade_cost = int(base_price * BUILDING_COST_MULTIPLIER[current_level + 1])
+        if upgrade_cost <= 0:
+            return False
         
         if not self.subtract_cash(upgrade_cost):
-            # 尝试从银行取款
             needed = upgrade_cost - self.cash
             if self.bank_deposit >= needed:
                 self.withdraw_from_bank(needed)
@@ -289,51 +263,50 @@ class Player:
         self.properties[property_id] = current_level + 1
         return True
     
-    def mortgage_property(self, property_id: int) -> bool:
+    def mortgage_property(self, property_id: int, mortgage_amount: int, building_refund: int = 0) -> bool:
         """
         抵押地产
         :param property_id: 地块ID
+        :param mortgage_amount: 抵押金额
+        :param building_refund: 建筑退款金额
         :return: 是否抵押成功
         """
         if property_id not in self.properties:
             return False
         
-        property_data = BOARD_DATA[property_id]
-        base_price = property_data.get("price", 0)
-        mortgage_amount = int(base_price * 0.5)
+        if mortgage_amount <= 0:
+            return False
         
-        # 必须先出售建筑
         current_level = self.properties[property_id]
         if current_level > 0:
-            # 退还一半建筑费用
-            refund = 0
-            for level in range(1, current_level + 1):
-                refund += int(base_price * BUILDING_COST_MULTIPLIER[level] * 0.5)
-            self.add_cash(refund)
             self.properties[property_id] = 0
+            if building_refund > 0:
+                self.add_cash(building_refund)
         
-        # 移除自有地产，加入抵押列表
         del self.properties[property_id]
         self.mortgaged_properties[property_id] = mortgage_amount
         self.add_cash(mortgage_amount)
         
         return True
     
-    def redeem_property(self, property_id: int) -> bool:
+    def redeem_property(self, property_id: int, redeem_cost: Optional[int] = None) -> bool:
         """
         赎回抵押的地产
         :param property_id: 地块ID
+        :param redeem_cost: 赎回金额（可选，默认使用抵押金额 + 10%利息）
         :return: 是否赎回成功
         """
         if property_id not in self.mortgaged_properties:
             return False
         
-        mortgage_amount = self.mortgaged_properties[property_id]
-        # 赎回需要支付抵押金额 + 10% 利息
-        redeem_cost = int(mortgage_amount * 1.1)
+        if redeem_cost is None:
+            mortgage_amount = self.mortgaged_properties[property_id]
+            redeem_cost = int(mortgage_amount * 1.1)
+        
+        if redeem_cost <= 0:
+            return False
         
         if not self.subtract_cash(redeem_cost):
-            # 尝试从银行取款
             needed = redeem_cost - self.cash
             if self.bank_deposit >= needed:
                 self.withdraw_from_bank(needed)
@@ -347,62 +320,24 @@ class Player:
         
         return True
     
-    def sell_property(self, property_id: int) -> bool:
+    def sell_property(self, property_id: int, sell_price: int) -> bool:
         """
         出售地产（变卖）
         :param property_id: 地块ID
+        :param sell_price: 出售价格
         :return: 是否出售成功
         """
         if property_id not in self.properties:
             return False
         
-        property_data = BOARD_DATA[property_id]
-        base_price = property_data.get("price", 0)
-        current_level = self.properties[property_id]
+        if sell_price < 0:
+            return False
         
-        # 计算出售价格（半价）
-        sell_price = int(base_price * 0.5)
-        
-        # 退还建筑费用（半价）
-        if current_level > 0:
-            for level in range(1, current_level + 1):
-                sell_price += int(base_price * BUILDING_COST_MULTIPLIER[level] * 0.5)
-        
-        self.add_cash(sell_price)
+        if sell_price > 0:
+            self.add_cash(sell_price)
         del self.properties[property_id]
         
         return True
-    
-    def owns_entire_district(self, district: str) -> bool:
-        """
-        检查是否拥有整个街区的所有地产
-        :param district: 街区名称
-        :return: 是否垄断
-        """
-        district_properties = get_district_properties(district)
-        
-        for prop in district_properties:
-            prop_id = prop["id"]
-            if prop_id not in self.properties and prop_id not in self.mortgaged_properties:
-                return False
-        
-        return True
-    
-    def get_district_properties(self, district: str) -> List[int]:
-        """
-        获取玩家在指定街区拥有的所有地产
-        :param district: 街区名称
-        :return: 地产ID列表
-        """
-        result = []
-        district_properties = get_district_properties(district)
-        
-        for prop in district_properties:
-            prop_id = prop["id"]
-            if prop_id in self.properties:
-                result.append(prop_id)
-        
-        return result
     
     # ==================== 道具操作 ====================
     
@@ -444,12 +379,15 @@ class Player:
     
     # ==================== 监狱操作 ====================
     
-    def go_to_jail(self) -> None:
-        """进入监狱"""
+    def go_to_jail(self, jail_position: int = 9) -> None:
+        """
+        进入监狱
+        :param jail_position: 监狱位置
+        """
         self.is_in_jail = True
         self.jail_turns_left = JAIL_MAX_TURNS
-        self.position = 9  # 监狱位置
-        self.double_dice_count = 0  # 重置双倍骰子计数
+        self.position = jail_position
+        self.double_dice_count = 0
     
     def try_leave_jail(self, use_bail: bool = False, use_card: bool = False, 
                         rolled_double: bool = False) -> bool:
