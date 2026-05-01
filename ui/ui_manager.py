@@ -416,7 +416,7 @@ class UIManager:
             if button.text == "城市地图":
                 city_desc = "经典城市主题"
                 desc_surface = self.fonts["small"].render(city_desc, True, LIGHT_GRAY)
-                desc_rect = desc_surface.get_rect(center=(center_x, button.rect.y + button.height + 10))
+                desc_rect = desc_surface.get_rect(center=(center_x, button.rect.y + button.rect.height + 10))
                 surface.blit(desc_surface, desc_rect)
                 
                 icon_surface = self.fonts["large"].render("🏙️", True, WHITE)
@@ -426,7 +426,7 @@ class UIManager:
             elif button.text == "星际地图":
                 space_desc = "科幻星际主题，三层轨道"
                 desc_surface = self.fonts["small"].render(space_desc, True, LIGHT_GRAY)
-                desc_rect = desc_surface.get_rect(center=(center_x, button.rect.y + button.height + 10))
+                desc_rect = desc_surface.get_rect(center=(center_x, button.rect.y + button.rect.height + 10))
                 surface.blit(desc_surface, desc_rect)
                 
                 icon_surface = self.fonts["large"].render("🚀", True, WHITE)
