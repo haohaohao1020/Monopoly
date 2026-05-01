@@ -467,3 +467,244 @@ STOCK_RISK_COLORS = {
 
 # 存款利息发放间隔回合数
 DEPOSIT_INTEREST_INTERVAL = 3    # 每3回合发放一次利息
+
+
+# ==================== 地图类型定义 ====================
+class MapType:
+    """地图类型枚举"""
+    CITY = "city"        # 城市地图（经典版）
+    SPACE = "space"      # 星际地图（太空版）
+
+
+# ==================== 星际地图专有常量 ====================
+
+# 星际地图轨道配置
+class OrbitType:
+    """轨道类型"""
+    INNER = "inner"      # 内环
+    MIDDLE = "middle"    # 中环
+    OUTER = "outer"      # 外环
+
+
+# 星球品级
+class PlanetGrade:
+    """星球品级"""
+    COMMON = "common"        # 普通星球
+    RESOURCE = "resource"    # 资源星球
+    RARE = "rare"            # 稀有星球
+
+
+# 星际地图格子类型（扩展自 PropertyType）
+class SpacePropertyType:
+    """星际地图格子类型"""
+    # 基础类型（与城市地图兼容）
+    START = "start"              # 起点（星际补给站）
+    PROPERTY = "property"        # 地产（星球领地）
+    CHANCE = "chance"            # 机会卡（星际寻宝）
+    FATE = "fate"                # 命运卡（宇宙事件）
+    TAX = "tax"                  # 税务（星际征税）
+    JAIL = "jail"                # 监狱（星际引力牢笼）
+    FREE_PARKING = "free_parking"  # 免费休息
+    GO_TO_JAIL = "go_to_jail"    # 去监狱（去引力牢笼）
+    WELFARE = "welfare"          # 福利广场
+    RANDOM_EVENT = "random"      # 随机事件
+    
+    # 星际地图新增类型
+    BLACK_HOLE = "black_hole"        # 时空黑洞
+    SPACE_STATION = "space_station"  # 星际金融空间站
+
+
+# 星际建筑等级名称
+SPACE_BUILDING_LEVELS = {
+    0: "空地",
+    1: "星球前哨",
+    2: "空间站",
+    3: "星际基地",
+    4: "银河堡垒"
+}
+
+# 星际地图颜色配置
+SPACE_COLORS = {
+    "background": (10, 10, 40),           # 深空背景
+    "star": (255, 255, 200),               # 星星
+    "nebula_blue": (50, 100, 200),         # 蓝色星云
+    "nebula_purple": (150, 50, 150),       # 紫色星云
+    "nebula_pink": (200, 100, 150),        # 粉色星云
+    
+    # 星球颜色
+    "planet_red": (200, 80, 80),           # 红色星球
+    "planet_blue": (80, 150, 200),          # 蓝色星球
+    "planet_green": (80, 180, 100),         # 绿色星球
+    "planet_orange": (230, 150, 50),        # 橙色星球
+    "planet_purple": (150, 100, 180),       # 紫色星球
+    
+    # 轨道颜色
+    "orbit_inner": (100, 200, 150),         # 内环（绿色系）
+    "orbit_middle": (150, 150, 255),        # 中环（蓝色系）
+    "orbit_outer": (255, 150, 150),          # 外环（红色系）
+}
+
+# 星际地图街区（星系）颜色
+SPACE_DISTRICT_COLORS = {
+    "太阳系": (255, 165, 0),          # 橙色
+    "半人马座": (100, 149, 237),      # 浅蓝色
+    "仙女座": (148, 0, 211),          # 紫色
+    "天琴座": (0, 191, 255),           # 天蓝色
+    "天鹅座": (255, 105, 180),         # 粉色
+    "猎户座": (255, 69, 0),            # 红橙色
+    "天蝎座": (139, 0, 0),             # 深红色
+    "双子座": (34, 139, 34),           # 绿色
+}
+
+# 星际地图配置
+SPACE_MAP_CONFIG = {
+    "total_properties": 60,      # 总格子数
+    "orbits": {
+        "inner": {
+            "count": 16,         # 内环格子数
+            "rent_multiplier": 0.7,    # 过路费倍数
+            "price_multiplier": 0.7,   # 地价倍数
+            "event_chance": 0.3,       # 负面事件概率
+        },
+        "middle": {
+            "count": 22,         # 中环格子数
+            "rent_multiplier": 1.0,    # 过路费倍数
+            "price_multiplier": 1.0,   # 地价倍数
+            "event_chance": 0.5,       # 负面事件概率
+        },
+        "outer": {
+            "count": 22,         # 外环格子数
+            "rent_multiplier": 1.5,    # 过路费倍数
+            "price_multiplier": 1.5,   # 地价倍数
+            "event_chance": 0.7,       # 负面事件概率
+        },
+    },
+}
+
+# 星际补给站奖励
+SPACE_SUPPLY_STATION_REWARD = {
+    "pass_base": 3000,           # 路过基础金币
+    "stay_bonus": 6000,          # 停留额外金币
+    "item_chance": 0.3,          # 随机道具概率
+}
+
+# 宇宙事件配置
+SPACE_UNIVERSE_EVENTS = {
+    "meteor_disaster": {
+        "name": "陨石灾害",
+        "description": "陨石撞击！损失金币",
+        "type": "negative",
+        "min_loss": 1000,
+        "max_loss": 5000,
+    },
+    "subsidy": {
+        "name": "星际补贴",
+        "description": "获得政府补贴",
+        "type": "positive",
+        "min_gain": 2000,
+        "max_gain": 8000,
+    },
+    "space_jump": {
+        "name": "空间跳跃",
+        "description": "随机传送",
+        "type": "neutral",
+        "min_steps": -5,
+        "max_steps": 5,
+    },
+    "alien_gift": {
+        "name": "外星馈赠",
+        "description": "获得随机道具",
+        "type": "positive",
+    },
+    "galactic_tax": {
+        "name": "星际征税",
+        "description": "全体玩家缴税",
+        "type": "negative",
+        "tax_amount": 500,
+    },
+}
+
+# 时空黑洞事件
+SPACE_BLACK_HOLE_EVENTS = {
+    "teleport": {
+        "name": "时空传送",
+        "description": "被传送到随机位置",
+        "chance": 0.6,
+    },
+    "lose_gold": {
+        "name": "金币丢失",
+        "description": "部分金币被黑洞吞噬",
+        "chance": 0.25,
+        "min_loss": 500,
+        "max_loss": 3000,
+    },
+    "treasure": {
+        "name": "星际宝藏",
+        "description": "发现黑洞中的宝藏",
+        "chance": 0.15,
+        "min_gain": 2000,
+        "max_gain": 10000,
+    },
+}
+
+# 星际地图道具类型扩展
+class SpaceItemType:
+    """星际地图专有道具类型"""
+    SPACE_TELEPORT = "space_teleport"      # 空间瞬移卡
+    GRAVITY_LOCK = "gravity_lock"          # 引力锁定卡
+    STARDUST_SHIELD = "stardust_shield"    # 星尘护盾卡
+    BLACK_HOLE_TRACTOR = "black_hole_tractor"  # 黑洞牵引卡
+
+
+# 星际道具配置
+SPACE_ITEM_PRICES = {
+    SpaceItemType.SPACE_TELEPORT: 5000,
+    SpaceItemType.GRAVITY_LOCK: 4000,
+    SpaceItemType.STARDUST_SHIELD: 3500,
+    SpaceItemType.BLACK_HOLE_TRACTOR: 4500,
+}
+
+SPACE_ITEM_NAMES = {
+    SpaceItemType.SPACE_TELEPORT: "空间瞬移卡",
+    SpaceItemType.GRAVITY_LOCK: "引力锁定卡",
+    SpaceItemType.STARDUST_SHIELD: "星尘护盾卡",
+    SpaceItemType.BLACK_HOLE_TRACTOR: "黑洞牵引卡",
+}
+
+SPACE_ITEM_DESCRIPTIONS = {
+    SpaceItemType.SPACE_TELEPORT: "直接传送到自己任意一块星球领地",
+    SpaceItemType.GRAVITY_LOCK: "限制对手下一回合行走步数",
+    SpaceItemType.STARDUST_SHIELD: "单次经过他人星球免交过路费",
+    SpaceItemType.BLACK_HOLE_TRACTOR: "强制将一名玩家拉至自身相邻格子",
+}
+
+# 星际地图游戏标题
+SPACE_GAME_TITLE = "大富翁 - 星际版"
+
+# 星际地图棋盘配置
+SPACE_BOARD_CONFIG = {
+    "outer_width": 850,
+    "outer_height": 850,
+    "corner_size": 100,
+    # 三层轨道的位置
+    "tracks": {
+        "outer": {
+            "offset_x": 0,
+            "offset_y": 0,
+            "width": 850,
+            "height": 850,
+        },
+        "middle": {
+            "offset_x": 80,
+            "offset_y": 80,
+            "width": 690,
+            "height": 690,
+        },
+        "inner": {
+            "offset_x": 160,
+            "offset_y": 160,
+            "width": 530,
+            "height": 530,
+        },
+    },
+}

@@ -7,6 +7,7 @@ from enum import Enum
 
 from config.constants import *
 from config.board_data import BOARD_DATA, get_district_properties
+from config.space_map_data import SPACE_BOARD_DATA, get_space_district_properties
 from models.player import Player, PlayerType
 from managers import (
     BoardManager, DiceManager, CardManager, 
@@ -14,6 +15,9 @@ from managers import (
     CardType, AIActionType, TradeManager, TradeOffer, TradeStatus,
     WeatherManager, EventManager, StockMarket, StockTrend
 )
+from managers.space_board_manager import SpaceBoardManager
+from managers.space_card_manager import SpaceCardManager, SpaceCardType
+from managers.space_item_manager import SpaceItemManager
 from ui import UIManager, UIState
 from utils.helpers import Helpers
 
@@ -59,6 +63,9 @@ class GameCore:
         self.num_players = 2
         self.player_configs: List[Dict[str, Any]] = []
         
+        # 地图类型
+        self.map_type = MapType.CITY
+        
         # 玩家列表
         self.players: List[Player] = []
         self.current_player_idx = 0
@@ -71,6 +78,11 @@ class GameCore:
         self.item_manager = ItemManager()
         self.trade_manager = TradeManager()
         self.ai_controller: Optional[AIController] = None
+        
+        # 星际地图专用管理器（仅在星际地图时使用）
+        self.space_board_manager: Optional[SpaceBoardManager] = None
+        self.space_card_manager: Optional[SpaceCardManager] = None
+        self.space_item_manager: Optional[SpaceItemManager] = None
         
         # 天气和事件管理器
         self.weather_manager = WeatherManager()
@@ -193,24 +205,45 @@ class GameCore:
         self.game_started = True
         self.game_paused = False
         
-        # 重置管理器
-        self.board_manager = BoardManager()
-        self.dice_manager = DiceManager()
-        self.card_manager = CardManager()
-        self.bank_system = BankSystem()
-        self.item_manager = ItemManager()
-        self.trade_manager = TradeManager()
-        self.ai_controller = AIController(
-            self.board_manager,
-            self.bank_system,
-            self.item_manager
-        )
+        # 根据地图类型初始化管理器
+        if self.map_type == MapType.SPACE:
+            # 星际地图
+            self.space_board_manager = SpaceBoardManager()
+            self.space_card_manager = SpaceCardManager()
+            self.space_item_manager = SpaceItemManager()
+            
+            # 基础管理器（用于兼容现有代码）
+            self.board_manager = self.space_board_manager
+            self.card_manager = self.space_card_manager
+            self.item_manager = self.space_item_manager
+            
+            self.ai_controller = AIController(
+                self.space_board_manager,
+                self.bank_system,
+                self.space_item_manager
+            )
+        else:
+            # 城市地图（默认）
+            self.space_board_manager = None
+            self.space_card_manager = None
+            self.space_item_manager = None
+            
+            self.board_manager = BoardManager()
+            self.card_manager = CardManager()
+            self.item_manager = ItemManager()
+            
+            self.ai_controller = AIController(
+                self.board_manager,
+                self.bank_system,
+                self.item_manager
+            )
         
-        # 重置天气和事件管理器
+        # 其他公共管理器
+        self.dice_manager = DiceManager()
+        self.bank_system = BankSystem()
+        self.trade_manager = TradeManager()
         self.weather_manager = WeatherManager()
         self.event_manager = EventManager()
-        
-        # 重置股市管理器
         self.stock_market = StockMarket()
         
         # 设置UI状态
@@ -219,7 +252,8 @@ class GameCore:
         # 开始第一个玩家的回合
         self._start_turn()
         
-        self._add_message("游戏开始！", GOLD)
+        map_name = "星际地图" if self.map_type == MapType.SPACE else "城市地图"
+        self._add_message(f"游戏开始！{map_name}模式", GOLD)
     
     # ==================== 回合管理 ====================
     
@@ -582,6 +616,79 @@ class GameCore:
         elif prop_type == PropertyType.START:
             # 起点（已处理过奖励）
             self.current_phase = GamePhase.WAITING
+        
+        elif prop_type == SpacePropertyType.BLACK_HOLE:
+            # 时空黑洞格
+            self._handle_black_hole(player)
+        
+        elif prop_type == SpacePropertyType.SPACE_STATION:
+            # 星际金融空间站
+            self._handle_space_station(player)
+    
+    def _handle_black_hole(self, player: Player) -> None:
+        """
+        处理时空黑洞格
+        :param player: 玩家
+        """
+        self._add_message(f"{player.name} 进入了时空黑洞！", PURPLE)
+        
+        events = SPACE_BLACK_HOLE_EVENTS
+        roll = random.random()
+        cumulative = 0.0
+        
+        event_type = None
+        for key, event_data in events.items():
+            cumulative += event_data.get("chance", 0)
+            if roll <= cumulative:
+                event_type = key
+                break
+        
+        if event_type is None:
+            event_type = "teleport"
+        
+        event_data = events[event_type]
+        
+        if event_type == "teleport":
+            # 随机传送
+            total_properties = len(self.board_manager.board_data) if hasattr(self.board_manager, 'board_data') else 60
+            new_position = random.randint(0, total_properties - 1)
+            
+            player.position = new_position
+            self._add_message(f"时空扭曲！{player.name} 被传送到位置 {new_position}", CYAN)
+            
+            self._handle_landing(player, new_position)
+            return
+            
+        elif event_type == "lose_gold":
+            # 金币丢失
+            min_loss = event_data.get("min_loss", 500)
+            max_loss = event_data.get("max_loss", 3000)
+            loss = random.randint(min_loss, max_loss)
+            
+            actual_loss = min(player.cash, loss)
+            player.deduct_cash(actual_loss)
+            
+            self._add_message(f"黑洞吞噬了 {player.name} 的 ¥{actual_loss}！", RED)
+            
+        elif event_type == "treasure":
+            # 发现星际宝藏
+            min_gain = event_data.get("min_gain", 2000)
+            max_gain = event_data.get("max_gain", 10000)
+            gain = random.randint(min_gain, max_gain)
+            
+            player.add_cash(gain)
+            self._add_message(f"{player.name} 发现了星际宝藏！获得 ¥{gain}", GOLD)
+        
+        self.current_phase = GamePhase.WAITING
+    
+    def _handle_space_station(self, player: Player) -> None:
+        """
+        处理星际金融空间站
+        :param player: 玩家
+        """
+        self._add_message(f"{player.name} 到达星际金融空间站", CYAN)
+        self._add_message("可以进行存款、取款、贷款、抵押资产等操作", WHITE)
+        self.current_phase = GamePhase.WAITING
     
     def _handle_buy_property(self, player: Player, position: int) -> None:
         """
@@ -1031,7 +1138,31 @@ class GameCore:
     # ==================== UI动作回调 ====================
     
     def _start_new_game(self) -> None:
-        """开始新游戏 - 进入玩家选择界面"""
+        """开始新游戏 - 进入地图选择界面"""
+        self.ui_manager.current_state = UIState.MAP_SELECT
+        self.ui_manager.create_map_select_buttons()
+        
+        # 设置地图选择界面按钮回调
+        for button in self.ui_manager.buttons["map_select"]:
+            if button.text == "城市地图":
+                button.callback = self._select_city_map
+            elif button.text == "星际地图":
+                button.callback = self._select_space_map
+            elif button.text == "返回主菜单":
+                button.callback = self._back_to_menu
+    
+    def _select_city_map(self) -> None:
+        """选择城市地图 - 进入玩家选择界面"""
+        self.map_type = MapType.CITY
+        self._enter_player_select()
+    
+    def _select_space_map(self) -> None:
+        """选择星际地图 - 进入玩家选择界面"""
+        self.map_type = MapType.SPACE
+        self._enter_player_select()
+    
+    def _enter_player_select(self) -> None:
+        """进入玩家选择界面"""
         self.ui_manager.current_state = UIState.PLAYER_SELECT
         self.ui_manager.create_player_select_buttons()
         
@@ -1039,6 +1170,20 @@ class GameCore:
         for button in self.ui_manager.buttons["player_select"]:
             if button.text == "开始游戏":
                 button.callback = self._confirm_player_select
+            elif button.text == "返回主菜单":
+                button.callback = self._back_to_menu_from_player_select
+    
+    def _back_to_menu_from_player_select(self) -> None:
+        """从玩家选择界面返回地图选择界面"""
+        self.ui_manager.current_state = UIState.MAP_SELECT
+        self.ui_manager.create_map_select_buttons()
+        
+        # 重新设置地图选择界面按钮回调
+        for button in self.ui_manager.buttons["map_select"]:
+            if button.text == "城市地图":
+                button.callback = self._select_city_map
+            elif button.text == "星际地图":
+                button.callback = self._select_space_map
             elif button.text == "返回主菜单":
                 button.callback = self._back_to_menu
     
@@ -1627,6 +1772,9 @@ class GameCore:
         """
         if self.ui_manager.current_state == UIState.MAIN_MENU:
             self.ui_manager.draw_main_menu(surface)
+        
+        elif self.ui_manager.current_state == UIState.MAP_SELECT:
+            self.ui_manager.draw_map_select(surface)
         
         elif self.ui_manager.current_state == UIState.PLAYER_SELECT:
             self.ui_manager.draw_player_select(surface)

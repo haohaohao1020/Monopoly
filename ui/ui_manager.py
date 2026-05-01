@@ -17,6 +17,7 @@ from utils.helpers import Helpers, AnimationManager
 class UIState(Enum):
     """UI状态枚举"""
     MAIN_MENU = "main_menu"
+    MAP_SELECT = "map_select"
     PLAYER_SELECT = "player_select"
     GAMEPLAY = "gameplay"
     PAUSE = "pause"
@@ -120,12 +121,16 @@ class UIManager:
         # 按钮集合（按状态分组）
         self.buttons: Dict[str, List[Button]] = {
             "main_menu": [],
+            "map_select": [],
             "player_select": [],
             "gameplay": [],
             "pause": [],
             "victory": [],
             "stock_market": [],
         }
+        
+        # 当前选择的地图类型
+        self.selected_map_type = MapType.CITY
         
         # 股市界面数据
         self.stock_market_data: Dict[str, Any] = {
@@ -326,26 +331,109 @@ class UIManager:
         绘制主菜单
         :param surface: 绘制目标表面
         """
-        # 背景渐变
         background_rect = pygame.Rect(0, 0, self.screen_width, self.screen_height)
         Helpers.create_gradient(surface, (50, 100, 150), (20, 40, 80))
         
-        # 标题
         title_font = self.fonts["title"]
-        title_text = "大富翁 - 中国城市版"
+        title_text = "大富翁"
         title_surface = title_font.render(title_text, True, GOLD)
-        title_rect = title_surface.get_rect(center=(self.screen_width // 2, 150))
+        title_rect = title_surface.get_rect(center=(self.screen_width // 2, 120))
         surface.blit(title_surface, title_rect)
         
-        # 副标题
         subtitle_font = self.fonts["medium"]
-        subtitle_text = "2-4人经典策略游戏"
+        subtitle_text = "经典策略游戏"
         subtitle_surface = subtitle_font.render(subtitle_text, True, WHITE)
-        subtitle_rect = subtitle_surface.get_rect(center=(self.screen_width // 2, 200))
+        subtitle_rect = subtitle_surface.get_rect(center=(self.screen_width // 2, 180))
         surface.blit(subtitle_surface, subtitle_rect)
         
-        # 绘制按钮
         for button in self.buttons["main_menu"]:
+            button.draw(surface, self.fonts["medium"])
+    
+    # ==================== 地图选择界面 ====================
+    
+    def create_map_select_buttons(self) -> None:
+        """创建地图选择按钮"""
+        self.buttons["map_select"] = []
+        
+        center_x = self.screen_width // 2
+        center_y = self.screen_height // 2
+        
+        button_width = 250
+        button_height = 80
+        spacing = 40
+        
+        start_y = center_y - 80
+        
+        self.buttons["map_select"].append(Button(
+            center_x - button_width // 2, start_y,
+            button_width, button_height,
+            "城市地图",
+            bg_color=GREEN,
+            text_color=WHITE
+        ))
+        
+        self.buttons["map_select"].append(Button(
+            center_x - button_width // 2, start_y + button_height + spacing,
+            button_width, button_height,
+            "星际地图",
+            bg_color=PURPLE,
+            text_color=WHITE
+        ))
+        
+        self.buttons["map_select"].append(Button(
+            center_x - 100, center_y + 150,
+            200, 50,
+            "返回主菜单",
+            bg_color=GRAY,
+            text_color=WHITE
+        ))
+        
+        self.selected_map_type = MapType.CITY
+    
+    def draw_map_select(self, surface: pygame.Surface) -> None:
+        """
+        绘制地图选择界面
+        :param surface: 绘制目标表面
+        """
+        background_rect = pygame.Rect(0, 0, self.screen_width, self.screen_height)
+        Helpers.create_gradient(surface, (50, 100, 150), (20, 40, 80))
+        
+        center_x = self.screen_width // 2
+        
+        title_font = self.fonts["title"]
+        title_text = "选择游戏地图"
+        title_surface = title_font.render(title_text, True, GOLD)
+        title_rect = title_surface.get_rect(center=(center_x, 120))
+        surface.blit(title_surface, title_rect)
+        
+        subtitle_font = self.fonts["medium"]
+        subtitle_text = "请选择你想体验的游戏世界"
+        subtitle_surface = subtitle_font.render(subtitle_text, True, WHITE)
+        subtitle_rect = subtitle_surface.get_rect(center=(center_x, 180))
+        surface.blit(subtitle_surface, subtitle_rect)
+        
+        for i, button in enumerate(self.buttons["map_select"]):
+            if button.text == "城市地图":
+                city_desc = "经典城市主题"
+                desc_surface = self.fonts["small"].render(city_desc, True, LIGHT_GRAY)
+                desc_rect = desc_surface.get_rect(center=(center_x, button.rect.y + button.height + 10))
+                surface.blit(desc_surface, desc_rect)
+                
+                icon_surface = self.fonts["large"].render("🏙️", True, WHITE)
+                icon_rect = icon_surface.get_rect(center=(button.rect.x + 40, button.rect.centery))
+                surface.blit(icon_surface, icon_rect)
+                
+            elif button.text == "星际地图":
+                space_desc = "科幻星际主题，三层轨道"
+                desc_surface = self.fonts["small"].render(space_desc, True, LIGHT_GRAY)
+                desc_rect = desc_surface.get_rect(center=(center_x, button.rect.y + button.height + 10))
+                surface.blit(desc_surface, desc_rect)
+                
+                icon_surface = self.fonts["large"].render("🚀", True, WHITE)
+                icon_rect = icon_surface.get_rect(center=(button.rect.x + 40, button.rect.centery))
+                surface.blit(icon_surface, icon_rect)
+        
+        for button in self.buttons["map_select"]:
             button.draw(surface, self.fonts["medium"])
     
     # ==================== 玩家选择界面 ====================
@@ -1579,22 +1667,29 @@ class UIManager:
         :param event: Pygame事件
         :return: 是否处理了事件
         """
-        # 根据当前状态处理按钮事件
         buttons = []
         if self.current_state == UIState.MAIN_MENU:
             buttons = self.buttons.get("main_menu", [])
-        elif self.current_state == UIState.PLAYER_SELECT:
-            buttons = self.buttons.get("player_select", [])
-            # 处理玩家选择界面的特殊事件
+        elif self.current_state == UIState.MAP_SELECT:
+            buttons = self.buttons.get("map_select", [])
             if event.type == pygame.MOUSEBUTTONDOWN:
                 for button in buttons:
                     if button.rect.collidepoint(event.pos):
-                        # 玩家人数选择按钮
+                        if button.text == "城市地图":
+                            self.selected_map_type = MapType.CITY
+                            return True
+                        elif button.text == "星际地图":
+                            self.selected_map_type = MapType.SPACE
+                            return True
+        elif self.current_state == UIState.PLAYER_SELECT:
+            buttons = self.buttons.get("player_select", [])
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                for button in buttons:
+                    if button.rect.collidepoint(event.pos):
                         if button.text in ["2人", "3人", "4人"]:
                             num_players = int(button.text[0])
                             self.create_player_type_buttons(num_players)
                             return True
-                        # 玩家类型切换按钮
                         elif hasattr(button, 'is_ai_button'):
                             self._toggle_player_type(button.player_index, button.is_ai_button)
                             return True
